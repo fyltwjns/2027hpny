@@ -3,8 +3,8 @@
 
   const NS = (window.TulipArt = window.TulipArt || {});
 
-  // Mốc thời gian chuẩn giờ Hà Nội, Việt Nam (Asia/Ho_Chi_Minh, UTC+7)
-  // Khóa tới 23:59:00 ngày 31/12/2026 (+07:00) -> bắt đầu đếm ngược 1 phút -> mở lúc 00:00:00 ngày 01/01/2027 (+07:00)
+  // Chế độ đếm ngược giả lập 1 phút ngay khi vào trang theo mốc giờ Hà Nội (UTC+7)
+  // Bắt đầu từ 23:59:00 ngày 31/12/2026 (+07:00) -> mở lúc 00:00:00 ngày 01/01/2027 (+07:00)
   const VN_OFFSET_MS = 7 * 3600 * 1000;
   const COUNTDOWN_START_UTC = Date.UTC(2026, 11, 31, 16, 59, 0);
   const UNLOCK_UTC = Date.UTC(2026, 11, 31, 17, 0, 0);
@@ -24,123 +24,6 @@
     const mo = pad2(vn.getUTCMonth() + 1);
     const yy = vn.getUTCFullYear();
     return hh + ':' + mm + ':' + ss + ' · ' + dd + '/' + mo + '/' + yy + ' (GMT+7)';
-  }
-
-  function fetchWithTimeout(url, opts, timeoutMs) {
-    const hasAbort = typeof AbortController !== 'undefined';
-    const ctrl = hasAbort ? new AbortController() : null;
-    const timer = hasAbort ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-    const reqOpts = Object.assign({}, opts || {}, ctrl ? { signal: ctrl.signal } : {});
-    return fetch(url, reqOpts).finally(() => {
-      if (timer) clearTimeout(timer);
-    });
-  }
-
-  function raceFirstSuccess(promises) {
-    return new Promise((resolve, reject) => {
-      let pending = promises.length;
-      if (pending === 0) {
-        reject(new Error('No time sources'));
-        return;
-      }
-      let settled = false;
-      promises.forEach((p) => {
-        Promise.resolve(p).then(
-          (val) => {
-            if (!settled) {
-              settled = true;
-              resolve(val);
-            }
-          },
-          () => {
-            pending--;
-            if (pending === 0 && !settled) {
-              reject(new Error('All time sources failed'));
-            }
-          }
-        );
-      });
-    });
-  }
-
-  // Lấy giờ UTC thực tế từ nhiều nguồn công khai (CORS-friendly) + header Date của host
-  function fetchRealUtcMs() {
-    const tasks = [];
-    const minValid = Date.UTC(2025, 0, 1);
-
-    // 1. timeapi.io (Asia/Ho_Chi_Minh)
-    tasks.push(
-      (function () {
-        const t0 = performance.now();
-        return fetchWithTimeout(
-          'https://timeapi.io/api/time/current/zone?timeZone=Asia/Ho_Chi_Minh',
-          { cache: 'no-store' },
-          2400
-        )
-          .then((r) => {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.json();
-          })
-          .then((d) => {
-            const dt = d && d.dateTime;
-            if (typeof dt !== 'string') throw new Error('Invalid timeapi payload');
-            const trimmed = dt.replace(/(\.\d{3})\d+/, '$1');
-            const parsed = Date.parse(trimmed + '+07:00');
-            if (!isFinite(parsed) || parsed < minValid) throw new Error('Invalid timeapi date');
-            const rtt = performance.now() - t0;
-            return { utcMs: parsed + rtt * 0.5, source: 'Hanoi · Online' };
-          });
-      })()
-    );
-
-    // 2. worldtimeapi.org (Asia/Ho_Chi_Minh)
-    tasks.push(
-      (function () {
-        const t0 = performance.now();
-        return fetchWithTimeout(
-          'https://worldtimeapi.org/api/timezone/Asia/Ho_Chi_Minh',
-          { cache: 'no-store' },
-          2400
-        )
-          .then((r) => {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.json();
-          })
-          .then((d) => {
-            let parsed = NaN;
-            if (d && typeof d.utc_datetime === 'string') {
-              parsed = Date.parse(d.utc_datetime);
-            } else if (d && typeof d.unixtime === 'number') {
-              parsed = d.unixtime * 1000;
-            }
-            if (!isFinite(parsed) || parsed < minValid) throw new Error('Invalid worldtimeapi date');
-            const rtt = performance.now() - t0;
-            return { utcMs: parsed + rtt * 0.5, source: 'Hanoi · Online' };
-          });
-      })()
-    );
-
-    // 3. HTTP Date header từ chính server đang host (nếu chạy qua http/https)
-    if (window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
-      tasks.push(
-        (function () {
-          const t0 = performance.now();
-          const url = window.location.href.split('#')[0];
-          const sep = url.indexOf('?') >= 0 ? '&' : '?';
-          return fetchWithTimeout(url + sep + '_ts=' + Date.now(), { method: 'HEAD', cache: 'no-store' }, 2000)
-            .then((r) => {
-              const dateHdr = r.headers && r.headers.get('date');
-              if (!dateHdr) throw new Error('No Date header');
-              const parsed = Date.parse(dateHdr);
-              if (!isFinite(parsed) || parsed < minValid) throw new Error('Invalid Date header');
-              const rtt = performance.now() - t0;
-              return { utcMs: parsed + rtt * 0.5 + 500, source: 'Hanoi · Server' };
-            });
-        })()
-      );
-    }
-
-    return raceFirstSuccess(tasks);
   }
 
   class HanoiTimeLock {
@@ -170,13 +53,10 @@
       this._buildRingTicks();
       this._resizeCanvas();
 
-      this.synced = false;
-      this.anchorUtcMs = Date.now();
+      this.anchorUtcMs = COUNTDOWN_START_UTC;
       this.anchorPerf = performance.now();
       this.lastDateCheck = Date.now();
-      this.lastPerfCheck = performance.now();
-      this.precisionSynced = false;
-      this.syncingNow = false;
+      this.lastPerfCheck = this.anchorPerf;
 
       this.state = 'syncing'; // 'syncing' | 'locked' | 'countdown' | 'unlocked'
       this.unlocked = false;
@@ -186,7 +66,7 @@
       this.tickMaster = null;
       this.tickNoiseBuf = null;
       this.rafId = null;
-      this.syncInterval = null;
+      this._onVisibilityChange = null;
 
       this._bindEvents();
       this._start();
@@ -247,11 +127,16 @@
       window.addEventListener('touchstart', this._primeTickAudio, { passive: true });
       window.addEventListener('keydown', this._primeTickAudio, { passive: true });
 
-      document.addEventListener('visibilitychange', () => {
+      this._onVisibilityChange = () => {
         if (!this.unlocked && document.visibilityState === 'visible') {
-          this._syncOnline();
+          if (this.rafId) {
+            cancelAnimationFrame(this.rafId);
+            this.rafId = null;
+          }
+          this._tick();
         }
-      });
+      };
+      document.addEventListener('visibilitychange', this._onVisibilityChange);
 
       this._onResize = () => {
         if (!this.unlocked) this._resizeCanvas();
@@ -450,54 +335,25 @@
     nowUtcMs() {
       const pNow = performance.now();
       const dNow = Date.now();
-      // Phát hiện máy vừa ngủ/ngủ đông khiến performance.now() lệch nhịp -> tái đồng bộ ngay
-      if (Math.abs((dNow - this.lastDateCheck) - (pNow - this.lastPerfCheck)) > 3000) {
-        if (!this.synced) {
-          this.anchorUtcMs = dNow;
-          this.anchorPerf = pNow;
-        } else {
-          this._syncOnline();
-        }
+      const deltaP = pNow - this.lastPerfCheck;
+      const deltaD = dNow - this.lastDateCheck;
+      // Nếu máy vừa ngủ/ngủ đông khiến performance.now() tạm dừng -> bù thời gian đã trôi qua
+      if (deltaD - deltaP > 3000) {
+        this.anchorUtcMs += (deltaD - deltaP);
       }
       this.lastDateCheck = dNow;
       this.lastPerfCheck = pNow;
-      return this.anchorUtcMs + (pNow - this.anchorPerf);
-    }
-
-    _syncOnline() {
-      if (this.syncingNow || this.unlocked) return Promise.resolve();
-      this.syncingNow = true;
-      return fetchRealUtcMs()
-        .then((res) => {
-          this.anchorUtcMs = res.utcMs;
-          this.anchorPerf = performance.now();
-          this.synced = true;
-        })
-        .catch(() => {
-          if (!this.synced) {
-            this.anchorUtcMs = Date.now();
-            this.anchorPerf = performance.now();
-          }
-        })
-        .finally(() => {
-          this.syncingNow = false;
-        });
+      return this.anchorUtcMs + Math.max(0, pNow - this.anchorPerf);
     }
 
     _start() {
-      // Đồng bộ giờ Hà Nội thực tế trước khi quyết định mở khóa (tránh nháy màn hình nếu đồng hồ máy chạy sai)
-      this._syncOnline().then(() => {
-        if (this.unlocked) return;
-        const now = this.nowUtcMs();
-        if (now >= UNLOCK_UTC) {
-          this._finishUnlock(false);
-          return;
-        }
-        this._tick();
-        this.syncInterval = setInterval(() => {
-          if (!this.unlocked) this._syncOnline();
-        }, 60000);
-      });
+      // Bắt đầu đếm ngược giả lập 1 phút ngay từ 23:59:00 ngày 31/12/2026 (GMT+7)
+      this.anchorUtcMs = COUNTDOWN_START_UTC;
+      this.anchorPerf = performance.now();
+      this.lastDateCheck = Date.now();
+      this.lastPerfCheck = this.anchorPerf;
+      this._setVisualState('countdown');
+      this._tick();
     }
 
     _setVisualState(next) {
@@ -513,8 +369,13 @@
       if (this.unlocked) return;
       this.unlocked = true;
       this.state = 'unlocked';
-      if (this.rafId) cancelAnimationFrame(this.rafId);
-      if (this.syncInterval) clearInterval(this.syncInterval);
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      if (this._onVisibilityChange) {
+        document.removeEventListener('visibilitychange', this._onVisibilityChange);
+      }
       if (this._onResize) window.removeEventListener('resize', this._onResize);
       if (this._primeTickAudio) {
         window.removeEventListener('pointerdown', this._primeTickAudio);
@@ -546,18 +407,12 @@
       const now = this.nowUtcMs();
 
       if (this.elClock) {
-        this.elClock.textContent = formatHanoiClock(now);
+        this.elClock.textContent = formatHanoiClock(Math.min(now, UNLOCK_UTC));
       }
 
       if (now >= UNLOCK_UTC) {
         this._finishUnlock(true);
         return;
-      }
-
-      // Tái đồng bộ chính xác 25 giây trước mốc 23:59:00
-      if (!this.precisionSynced && COUNTDOWN_START_UTC - now <= 25000 && now < COUNTDOWN_START_UTC) {
-        this.precisionSynced = true;
-        this._syncOnline();
       }
 
       if (now < COUNTDOWN_START_UTC) {
