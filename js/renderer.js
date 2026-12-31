@@ -348,7 +348,7 @@
       const baseTiltZ = M.degToRad(-10);
       const model = M.mat4Mul(M.mat4RotateY(yaw), M.mat4RotateZ(baseTiltZ));
 
-      const target = [0.02, 0.06, 0.0];
+      const target = [0.02, 0.14, 0.0];
       const cosP = Math.cos(pitch);
       const eye = [target[0], target[1] + Math.sin(pitch) * distance, target[2] + cosP * distance];
       const view = M.mat4LookAt(eye, target, [0, 1, 0]);
@@ -445,7 +445,7 @@
 
       const bloom = M.smoothstep(1.6, 4.4, time);
       const model = M.mat4Mul(M.mat4RotateY(yaw), M.mat4RotateZ(M.degToRad(-10)));
-      const target = [0.02, 0.06, 0.0];
+      const target = [0.02, 0.14, 0.0];
       const ex = target[0], ey = target[1] + Math.sin(pitch) * distance, ez = target[2] + Math.cos(pitch) * distance;
       const view = M.mat4LookAt([ex, ey, ez], target, [0, 1, 0]);
       const mv = M.mat4Mul(view, model);

@@ -226,7 +226,7 @@
 
     const getDefaultDistance = () => {
       const aspect = Math.max(0.42, wrap.clientWidth / Math.max(1, wrap.clientHeight));
-      return aspect < 0.75 ? Math.max(6.25, 4.65 / aspect) : 6.25;
+      return aspect < 0.75 ? Math.max(6.95, 5.15 / aspect) : 6.95;
     };
     let distance = getDefaultDistance();
     let targetDistance = distance;
