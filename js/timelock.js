@@ -3,9 +3,10 @@
 
   const NS = (window.TulipArt = window.TulipArt || {});
 
-  // Chế độ đếm ngược giả lập 1 phút ngay khi vào trang theo mốc giờ Hà Nội (UTC+7)
-  // Bắt đầu từ 23:59:00 ngày 31/12/2026 (+07:00) -> mở lúc 00:00:00 ngày 01/01/2027 (+07:00)
+  // Chế độ giả lập hoàn toàn (không đọc đồng hồ máy, không gọi API/server time)
+  // Bắt đầu từ 23:58:00 ngày 31/12/2026 (+07:00) -> 23:59:00 vào vòng đếm ngược 60s -> mở lúc 00:00:00 ngày 01/01/2027 (+07:00)
   const VN_OFFSET_MS = 7 * 3600 * 1000;
+  const SIM_START_UTC = Date.UTC(2026, 11, 31, 16, 58, 0);
   const COUNTDOWN_START_UTC = Date.UTC(2026, 11, 31, 16, 59, 0);
   const UNLOCK_UTC = Date.UTC(2026, 11, 31, 17, 0, 0);
   const COUNTDOWN_MS = UNLOCK_UTC - COUNTDOWN_START_UTC; // 60000 ms
@@ -53,10 +54,7 @@
       this._buildRingTicks();
       this._resizeCanvas();
 
-      this.anchorUtcMs = COUNTDOWN_START_UTC;
-      this.anchorPerf = performance.now();
-      this.lastDateCheck = Date.now();
-      this.lastPerfCheck = this.anchorPerf;
+      this.startPerf = performance.now();
 
       this.state = 'syncing'; // 'syncing' | 'locked' | 'countdown' | 'unlocked'
       this.unlocked = false;
@@ -333,26 +331,15 @@
     }
 
     nowUtcMs() {
-      const pNow = performance.now();
-      const dNow = Date.now();
-      const deltaP = pNow - this.lastPerfCheck;
-      const deltaD = dNow - this.lastDateCheck;
-      // Nếu máy vừa ngủ/ngủ đông khiến performance.now() tạm dừng -> bù thời gian đã trôi qua
-      if (deltaD - deltaP > 3000) {
-        this.anchorUtcMs += (deltaD - deltaP);
-      }
-      this.lastDateCheck = dNow;
-      this.lastPerfCheck = pNow;
-      return this.anchorUtcMs + Math.max(0, pNow - this.anchorPerf);
+      // Thuần thời gian đã trôi qua từ lúc mở trang (monotonic), miễn nhiễm hoàn toàn với giờ hệ thống/server
+      const elapsed = Math.max(0, performance.now() - this.startPerf);
+      return SIM_START_UTC + elapsed;
     }
 
     _start() {
-      // Bắt đầu đếm ngược giả lập 1 phút ngay từ 23:59:00 ngày 31/12/2026 (GMT+7)
-      this.anchorUtcMs = COUNTDOWN_START_UTC;
-      this.anchorPerf = performance.now();
-      this.lastDateCheck = Date.now();
-      this.lastPerfCheck = this.anchorPerf;
-      this._setVisualState('countdown');
+      // Bắt đầu giả lập từ 23:58:00 ngày 31/12/2026 (GMT+7) -> 1 phút bộ đếm + 1 phút countdown
+      this.startPerf = performance.now();
+      this._setVisualState('locked');
       this._tick();
     }
 
@@ -385,6 +372,10 @@
       }
 
       if (wasLiveCountdown) {
+        if (this.el) {
+          this.el.classList.remove('is-syncing', 'is-locked');
+          this.el.classList.add('is-countdown');
+        }
         this._playTick('zero', true);
         if (this.elBigSec) this.elBigSec.textContent = '00';
         if (this.elRing) this.elRing.style.strokeDashoffset = RING_CIRCUMFERENCE.toFixed(2);
@@ -467,6 +458,7 @@
 
   NS.TimeLock = {
     HanoiTimeLock,
+    SIM_START_UTC,
     COUNTDOWN_START_UTC,
     UNLOCK_UTC
   };
