@@ -150,7 +150,6 @@
       this.onUnlock = typeof this.opts.onUnlock === 'function' ? this.opts.onUnlock : null;
 
       this.elClock = document.getElementById('timelock-clock');
-      this.elSync = document.getElementById('timelock-sync');
       this.elHours = document.getElementById('tl-hours');
       this.elMins = document.getElementById('tl-mins');
       this.elSecs = document.getElementById('tl-secs');
@@ -172,7 +171,6 @@
       this._resizeCanvas();
 
       this.synced = false;
-      this.syncLabel = 'Syncing Hanoi time…';
       this.anchorUtcMs = Date.now();
       this.anchorPerf = performance.now();
       this.lastDateCheck = Date.now();
@@ -361,21 +359,11 @@
           this.anchorUtcMs = res.utcMs;
           this.anchorPerf = performance.now();
           this.synced = true;
-          this.syncLabel = res.source;
-          if (this.elSync) {
-            this.elSync.textContent = this.syncLabel;
-            this.elSync.classList.add('is-synced');
-          }
         })
         .catch(() => {
           if (!this.synced) {
             this.anchorUtcMs = Date.now();
             this.anchorPerf = performance.now();
-            this.syncLabel = 'Hanoi · GMT+7';
-            if (this.elSync) {
-              this.elSync.textContent = this.syncLabel;
-              this.elSync.classList.remove('is-synced');
-            }
           }
         })
         .finally(() => {
