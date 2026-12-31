@@ -684,11 +684,11 @@
     const front = Math.sin(theta);
     const back = -front;
     const sp = (Math.abs(ct) - 0.85) * 3.6;
-    const sidePeak = Math.exp(-sp * sp) * 0.16;
-    const backPeak = (back > 0 ? back : 0) * 0.58;
-    const centerBackNotch = back > 0 ? -Math.pow(back, 18) * 0.04 : 0;
-    const frontDip = front > 0 ? -front * 0.28 : 0;
-    return waistY + 1.24 + backPeak + sidePeak + frontDip + centerBackNotch;
+    const sidePeak = Math.exp(-sp * sp) * 0.24;
+    const backPeak = (back > 0 ? back : 0) * 0.82;
+    const centerBackNotch = back > 0 ? -Math.pow(back, 18) * 0.05 : 0;
+    const frontDip = front > 0 ? -front * 0.26 : 0;
+    return waistY + 1.62 + backPeak + sidePeak + frontDip + centerBackNotch;
   }
 
   function wrapperBaseAt(theta, y, waistY) {
@@ -715,7 +715,7 @@
     const backExtra = (back > 0 ? back : 0) * 0.12;
     const sideExtra = side * side * 0.04;
     const frontTight = front > 0 ? -front * 0.04 : 0;
-    const topR = 0.88 + backExtra + sideExtra + frontTight;
+    const topR = 0.96 + backExtra + sideExtra + frontTight;
     let baseR = 0.145 + (topR - 0.145) * flare;
     if (uRaw > 1.0) {
       baseR += (uRaw - 1.0) * (topR - 0.145) * 0.28;
@@ -904,11 +904,11 @@
 
     // 2. 5 tấm giấy gấp chéo xếp tầng phía sau & hai bên (ôm sát thân phễu, sắc kraft trầm ấm)
     const sheets = [
-      { centerAng: -Math.PI * 0.50, span: 0.88, topH: 1.96, offsetR: 0.012, tint: 1.04, skew: 0.00 },
-      { centerAng: -Math.PI * 0.24, span: 0.72, topH: 1.78, offsetR: 0.022, tint: 0.94, skew: 0.24 },
-      { centerAng: -Math.PI * 0.76, span: 0.72, topH: 1.80, offsetR: 0.022, tint: 0.99, skew: -0.24 },
-      { centerAng:  Math.PI * 0.08, span: 0.46, topH: 1.38, offsetR: 0.028, tint: 0.91, skew: -0.30 },
-      { centerAng:  Math.PI * 0.92, span: 0.46, topH: 1.40, offsetR: 0.028, tint: 0.96, skew: 0.30 }
+      { centerAng: -Math.PI * 0.50, span: 0.90, topH: 2.52, offsetR: 0.014, tint: 1.04, skew: 0.00 },
+      { centerAng: -Math.PI * 0.24, span: 0.74, topH: 2.28, offsetR: 0.024, tint: 0.94, skew: 0.24 },
+      { centerAng: -Math.PI * 0.76, span: 0.74, topH: 2.30, offsetR: 0.024, tint: 0.99, skew: -0.24 },
+      { centerAng:  Math.PI * 0.08, span: 0.48, topH: 1.74, offsetR: 0.030, tint: 0.91, skew: -0.30 },
+      { centerAng:  Math.PI * 0.92, span: 0.48, topH: 1.76, offsetR: 0.030, tint: 0.96, skew: 0.30 }
     ];
 
     sheets.forEach((sh, shIdx) => {
