@@ -33,40 +33,43 @@
   const INV_DELAY = 32767 / DELAY_SCALE;
   const INV_SIZE = 32767 / SIZE_SCALE;
 
-  // Bảng màu tulip hồng san hô siêu chi tiết
+  // Bảng màu hài hòa bám sát video: giấy kraft nâu-taupe ấm có ánh hồng nhẹ,
+  // lá xanh ô-liu trầm, ruy-băng hồng đất dịu và tulip hồng san hô viền kem ấm.
   const PALETTE = {
-    PETAL_BASE:  [248 / 255, 224 / 255, 208 / 255],
-    PETAL_RIM:   [255 / 255, 244 / 255, 240 / 255],
-    PETAL_PALE:  [255 / 255, 212 / 255, 216 / 255],
-    PETAL_CORAL: [244 / 255, 130 / 255, 148 / 255],
-    PETAL_PINK:  [224 / 255, 72 / 255, 102 / 255],
-    PETAL_DEEP:  [120 / 255, 16 / 255, 42 / 255],
-    PETAL_CORE:  [72 / 255, 8 / 255, 26 / 255],
+    PETAL_BASE:  [238 / 255, 204 / 255, 190 / 255],
+    PETAL_RIM:   [252 / 255, 236 / 255, 232 / 255],
+    PETAL_PALE:  [252 / 255, 202 / 255, 208 / 255],
+    PETAL_CORAL: [240 / 255, 124 / 255, 140 / 255],
+    PETAL_PINK:  [218 / 255, 68 / 255, 98 / 255],
+    PETAL_DEEP:  [116 / 255, 16 / 255, 40 / 255],
+    PETAL_CORE:  [64 / 255, 8 / 255, 24 / 255],
 
-    ANTHER_DARK: [66 / 255, 24 / 255, 36 / 255],
-    ANTHER_GOLD: [246 / 255, 208 / 255, 96 / 255],
-    PISTIL_BASE: [162 / 255, 198 / 255, 102 / 255],
-    PISTIL_TIP:  [222 / 255, 240 / 255, 154 / 255],
+    ANTHER_DARK: [62 / 255, 22 / 255, 34 / 255],
+    ANTHER_GOLD: [244 / 255, 204 / 255, 92 / 255],
+    PISTIL_BASE: [152 / 255, 186 / 255, 96 / 255],
+    PISTIL_TIP:  [212 / 255, 230 / 255, 146 / 255],
 
-    STEM_DARK:   [34 / 255, 52 / 255, 26 / 255],
-    STEM_MID:    [66 / 255, 96 / 255, 46 / 255],
+    STEM_DARK:   [28 / 255, 42 / 255, 22 / 255],
+    STEM_MID:    [56 / 255, 82 / 255, 42 / 255],
 
-    LEAF_DARK:   [28 / 255, 48 / 255, 22 / 255],
-    LEAF_MID:    [62 / 255, 98 / 255, 45 / 255],
-    LEAF_LIGHT:  [120 / 255, 158 / 255, 84 / 255],
-    LEAF_EDGE:   [154 / 255, 188 / 255, 118 / 255],
+    LEAF_DARK:   [22 / 255, 36 / 255, 20 / 255],
+    LEAF_MID:    [50 / 255, 76 / 255, 40 / 255],
+    LEAF_LIGHT:  [92 / 255, 124 / 255, 68 / 255],
+    LEAF_EDGE:   [118 / 255, 148 / 255, 88 / 255],
 
-    PAPER_SHADOW:[74 / 255, 52 / 255, 36 / 255],
-    PAPER_DARK:  [110 / 255, 80 / 255, 54 / 255],
-    PAPER_MID:   [166 / 255, 126 / 255, 88 / 255],
-    PAPER_LIGHT: [214 / 255, 178 / 255, 138 / 255],
-    PAPER_CREAM: [240 / 255, 218 / 255, 186 / 255],
-    TISSUE_CREAM:[248 / 255, 236 / 255, 222 / 255],
+    PAPER_SHADOW:     [48 / 255, 32 / 255, 26 / 255],
+    PAPER_DARK:       [88 / 255, 64 / 255, 50 / 255],
+    PAPER_MID:        [140 / 255, 108 / 255, 84 / 255],
+    PAPER_LIGHT:      [182 / 255, 148 / 255, 120 / 255],
+    PAPER_CREAM:      [208 / 255, 178 / 255, 150 / 255],
+    PAPER_INNER_DARK: [46 / 255, 28 / 255, 26 / 255],
+    PAPER_INNER_MID:  [132 / 255, 98 / 255, 86 / 255],
+    ROSE_BOUNCE:      [216 / 255, 114 / 255, 130 / 255],
 
-    RIBBON_DARK: [116 / 255, 50 / 255, 64 / 255],
-    RIBBON_MID:  [198 / 255, 108 / 255, 124 / 255],
-    RIBBON_LIGHT:[244 / 255, 176 / 255, 188 / 255],
-    RIBBON_EDGE: [255 / 255, 228 / 255, 234 / 255]
+    RIBBON_DARK: [100 / 255, 46 / 255, 58 / 255],
+    RIBBON_MID:  [172 / 255, 100 / 255, 114 / 255],
+    RIBBON_LIGHT:[218 / 255, 156 / 255, 168 / 255],
+    RIBBON_EDGE: [240 / 255, 202 / 255, 210 / 255]
   };
 
   const TULIP_KNOTS = [0.0, 0.14, 0.42, 0.75, 1.0];
@@ -346,7 +349,7 @@
             bx + fx0 * lxc + fy0 * hC + fz0 * lzc,
             by + fx1 * lxc + fy1 * hC + fz1 * lzc,
             bz + fx2 * lxc + fy2 * hC + fz2 * lzc,
-            waistY, 0.03
+            waistY, 0.022
           );
           gridClosed[idx]     = pc[0];
           gridClosed[idx + 1] = pc[1];
@@ -357,7 +360,7 @@
             bx + fx0 * lxo + fy0 * hO + fz0 * lzo,
             by + fx1 * lxo + fy1 * hO + fz1 * lzo,
             bz + fx2 * lxo + fy2 * hO + fz2 * lzo,
-            waistY, 0.03
+            waistY, 0.022
           );
           gridOpen[idx]     = po[0];
           gridOpen[idx + 1] = po[1];
@@ -496,12 +499,21 @@
             }
           }
 
-          const grain = 0.92 + 0.16 * rng.random();
-          r *= grain; g *= grain; b *= grain;
-
           const idx = (rowOff + j) * 3;
           const pcx = gridClosed[idx], pcy = gridClosed[idx + 1], pcz = gridClosed[idx + 2];
           const pox = gridOpen[idx], poy = gridOpen[idx + 1], poz = gridOpen[idx + 2];
+
+          // Bóng đổ tiếp xúc mềm khi cánh hoa lồng sát thành giấy gói kraft
+          const pInfo = wrapperOcclusion(pox, poy, poz, waistY);
+          if (pInfo > 0.001) {
+            const occ = 1.0 - pInfo * 0.42;
+            r = r * occ + PALETTE.PAPER_SHADOW[0] * (pInfo * 0.14);
+            g = g * occ + PALETTE.PAPER_SHADOW[1] * (pInfo * 0.14);
+            b = b * occ + PALETTE.PAPER_SHADOW[2] * (pInfo * 0.14);
+          }
+
+          const grain = 0.92 + 0.16 * rng.random();
+          r *= grain; g *= grain; b *= grain;
 
           const ja = rng.random() * M.TAU;
           const jr = 0.04 + rng.random() * spreadR;
@@ -603,7 +615,7 @@
           wp[0] + outDirX * bend,
           wp[1] + outDirY * bend * 0.85,
           wp[2] + outDirZ * bend,
-          waistY, 0.055
+          waistY, 0.034
         );
         grid[idx]     = lp[0];
         grid[idx + 1] = lp[1];
@@ -617,7 +629,7 @@
     for (let i = 0; i < nS; i++) {
       const s = i / (nS - 1);
       const tipMix = M.smoothstep(0.55, 1.0, s) * 0.34;
-      const beadSize = (0.017 + 0.0085 * Math.sin(Math.PI * s)) * invDensity * 1.1;
+      const beadSize = (0.014 + 0.0075 * Math.sin(Math.PI * s)) * invDensity * 1.1;
       const mT = 0.22 + 0.78 * s;
       const rowOff = i * nU;
 
@@ -642,9 +654,12 @@
         g += (cEdge[1] - g) * edgeHi;
         b += (cEdge[2] - b) * edgeHi;
 
-        const grain = 0.92 + 0.16 * rng.random();
         const idx = (rowOff + j) * 3;
         const x = grid[idx], y = grid[idx + 1], z = grid[idx + 2];
+        const lOcc = wrapperOcclusion(x, y, z, waistY);
+        const baseAO = M.smoothstep(0.0, 0.48, s);
+        const aoMul = (0.42 + 0.58 * baseAO) * (1.0 - lOcc * 0.36);
+        const grain = (0.92 + 0.16 * rng.random()) * aoMul;
         const ja = rng.random() * M.TAU;
         const jr = 0.04 + rng.random() * 0.22;
 
@@ -660,20 +675,20 @@
     }
   }
 
-  // Hệ số elip và hàm hình học dùng chung cho giấy gói kraft (đảm bảo hoa/lá/giấy lụa không xuyên ra ngoài)
-  const WRAP_SX = 1.08;
-  const WRAP_SZ = 1.06;
+  // Hệ số elip và hàm hình học dùng chung cho giấy gói kraft (dáng phễu thon gọn ôm sát hoa)
+  const WRAP_SX = 1.04;
+  const WRAP_SZ = 0.98;
 
   function wrapperRimY(theta, waistY) {
     const ct = Math.cos(theta);
     const front = Math.sin(theta);
     const back = -front;
-    const sp = (Math.abs(ct) - 0.86) * 3.8461;
-    const sidePeak = Math.exp(-sp * sp) * 0.34;
-    const backPeak = (back > 0 ? back : 0) * 1.08;
-    const centerBackNotch = back > 0 ? -Math.pow(back, 18) * 0.06 : 0;
-    const frontDip = front > 0 ? -front * 0.44 : 0;
-    return waistY + 1.24 + backPeak + sidePeak + frontDip + centerBackNotch;
+    const sp = (Math.abs(ct) - 0.85) * 3.6;
+    const sidePeak = Math.exp(-sp * sp) * 0.24;
+    const backPeak = (back > 0 ? back : 0) * 0.82;
+    const centerBackNotch = back > 0 ? -Math.pow(back, 18) * 0.05 : 0;
+    const frontDip = front > 0 ? -front * 0.30 : 0;
+    return waistY + 1.38 + backPeak + sidePeak + frontDip + centerBackNotch;
   }
 
   function wrapperBaseAt(theta, y, waistY) {
@@ -681,32 +696,31 @@
     const front = Math.sin(theta);
     const back = -front;
     const topY = wrapperRimY(theta, waistY);
-    const bottomY = waistY - 0.80 - 0.08 * Math.sin(theta * 3 + 0.5);
+    const bottomY = waistY - 0.68 - 0.06 * Math.sin(theta * 3 + 0.5);
     const side = Math.abs(ct);
 
     if (y < waistY) {
       const u = M.clamp((y - bottomY) / (waistY - bottomY), 0, 1);
-      const s = u * 0.30;
-      const baseR = 0.40 + (0.165 - 0.40) * Math.pow(u, 0.78);
-      const pleatAmp = 0.048 * M.smoothstep(0.02, 0.44, 0.30 - s) * (0.62 + 0.38 * s);
+      const s = u * 0.28;
+      const baseR = 0.39 + (0.152 - 0.39) * Math.pow(u, 0.78);
+      const pleatAmp = 0.036 * M.smoothstep(0.02, 0.36, 0.28 - s) * (0.65 + 0.35 * s);
       return { baseR, pleatAmp, topY, bottomY, s, u };
     }
 
     const uRaw = (y - waistY) / (topY - waistY);
     const u = M.clamp(uRaw, 0, 1);
-    const s = 0.30 + u * 0.70;
-    // Độ loe bo tròn (u^0.70) giúp khoang giữa bó hoa rộng rãi, ôm trọn các bông tulip phía sau
-    const flare = Math.pow(u, 0.70);
-    const backExtra = (back > 0 ? back : 0) * 0.34;
-    const sideExtra = side * side * 0.12;
-    const frontTight = front > 0 ? -front * 0.04 : 0;
-    const topR = 1.16 + backExtra + sideExtra + frontTight;
-    let baseR = 0.165 + (topR - 0.165) * flare;
-    // Tiếp tuyến mở rộng nhẹ cho các tấm giấy gấp cao vượt quá mép phễu chính
+    const s = 0.28 + u * 0.72;
+    // Dáng phễu chữ V tự nhiên (u^0.86) giống bó hoa thật, không bị phồng như chậu
+    const flare = Math.pow(u, 0.86);
+    const backExtra = (back > 0 ? back : 0) * 0.16;
+    const sideExtra = side * side * 0.06;
+    const frontTight = front > 0 ? -front * 0.03 : 0;
+    const topR = 1.04 + backExtra + sideExtra + frontTight;
+    let baseR = 0.152 + (topR - 0.152) * flare;
     if (uRaw > 1.0) {
-      baseR += (uRaw - 1.0) * (topR - 0.165) * 0.48;
+      baseR += (uRaw - 1.0) * (topR - 0.152) * 0.52;
     }
-    const pleatAmp = 0.048 * M.smoothstep(0.02, 0.44, s - 0.30) * (0.62 + 0.38 * s);
+    const pleatAmp = 0.038 * M.smoothstep(0.02, 0.42, s - 0.28) * (0.60 + 0.40 * s);
     return { baseR, pleatAmp, topY, bottomY, s, u: uRaw };
   }
 
@@ -720,27 +734,65 @@
     const theta = Math.atan2(ez, ex);
     const info = wrapperBaseAt(theta, y, waistY);
     if (y >= info.topY - 0.015) return [x, y, z];
-    const maxR = Math.max(0.08, info.baseR - info.pleatAmp * 1.42 - margin);
+    const maxR = Math.max(0.08, info.baseR - info.pleatAmp * 1.40 - margin);
     if (r <= maxR) return [x, y, z];
     const sc = maxR / r;
     return [x * sc, y, z * sc];
   }
 
-  // Thêm các lớp giấy gói kraft + lớp giấy lụa kem mỏng lót bên trong
-  function addKraftWrapper(builder, rng, waistY, density, invDensity) {
-    const cSh = PALETTE.PAPER_SHADOW, cDk = PALETTE.PAPER_DARK, cMd = PALETTE.PAPER_MID;
-    const cLt = PALETTE.PAPER_LIGHT, cCr = PALETTE.PAPER_CREAM, cTis = PALETTE.TISSUE_CREAM;
+  // Tính mức độ che khuất (AO) khi cánh hoa/lá nằm sâu hoặc sát thành phễu giấy kraft
+  function wrapperOcclusion(x, y, z, waistY) {
+    const ex = x / WRAP_SX;
+    const ez = z / WRAP_SZ;
+    const theta = Math.atan2(ez, ex);
+    const info = wrapperBaseAt(theta, y, waistY);
+    if (y >= info.topY + 0.14) return 0;
+    const r = Math.hypot(ex, ez);
+    const wallR = info.baseR - info.pleatAmp * 1.38;
+    const gap = wallR - r;
+    const depth = M.smoothstep(info.topY + 0.14, info.topY - 0.46, y);
+    const nearWall = M.smoothstep(0.24, 0.0, gap);
+    const deepCavity = M.smoothstep(0.55, -0.05, y) * 0.65;
+    return M.clamp(Math.max(depth * nearWall * 0.95, deepCavity), 0, 1);
+  }
 
-    // 1. Vỏ phễu chính
-    const nS = seg(112, density, 68);
-    const nT = seg(228, density, 140);
+  // Tính bóng tiếp xúc và ánh phản xạ hồng nhẹ từ 19 bông tulip lên giấy gói
+  function sampleFlowerLighting(x, y, z, bloomCenters, bcLen) {
+    let minGap = 99.0;
+    let underWeight = 0.0;
+    for (let k = 0; k < bcLen; k += 4) {
+      const dx = x - bloomCenters[k];
+      const dy = y - bloomCenters[k + 1];
+      const dz = z - bloomCenters[k + 2];
+      const d = Math.hypot(dx, dy, dz) - bloomCenters[k + 3];
+      if (d < minGap) {
+        minGap = d;
+        underWeight = dy < 0.14 ? 1.0 : M.smoothstep(0.42, 0.14, dy);
+      }
+    }
+    const ao = M.smoothstep(0.32, -0.06, minGap) * (0.45 + 0.55 * underWeight);
+    const bounce = M.smoothstep(0.46, 0.0, minGap) * 0.22;
+    return [ao, bounce];
+  }
+
+  // Thêm các lớp giấy gói kraft + lớp lót nâu-hồng trầm (cùng cỡ hạt mịn với cánh hoa)
+  function addKraftWrapper(builder, rng, waistY, density, invDensity, bloomCenters) {
+    const cSh = PALETTE.PAPER_SHADOW, cDk = PALETTE.PAPER_DARK, cMd = PALETTE.PAPER_MID;
+    const cLt = PALETTE.PAPER_LIGHT, cCr = PALETTE.PAPER_CREAM;
+    const cInDk = PALETTE.PAPER_INNER_DARK, cInMd = PALETTE.PAPER_INNER_MID;
+    const cRose = PALETTE.ROSE_BOUNCE;
+    const bcLen = bloomCenters ? bloomCenters.length : 0;
+
+    // 1. Vỏ phễu chính (tăng mật độ lưới để hạt mịn đồng đều với cánh hoa tulip)
+    const nS = seg(144, density, 88);
+    const nT = seg(320, density, 196);
     const grid = new Float32Array(nS * nT * 3);
     const radCache = new Float32Array(nS * nT);
 
     for (let i = 0; i < nS; i++) {
       const s = i / (nS - 1);
-      const isBot = s < 0.30;
-      const u = isBot ? s / 0.30 : (s - 0.30) / 0.70;
+      const isBot = s < 0.28;
+      const u = isBot ? s / 0.28 : (s - 0.28) / 0.72;
       const rowOff = i * nT;
 
       for (let j = 0; j < nT; j++) {
@@ -748,14 +800,14 @@
         const ct = Math.cos(theta);
         const front = Math.sin(theta);
         const topY = wrapperRimY(theta, waistY);
-        const bottomY = waistY - 0.80 - 0.08 * Math.sin(theta * 3 + 0.5);
+        const bottomY = waistY - 0.68 - 0.06 * Math.sin(theta * 3 + 0.5);
         const y = isBot ? bottomY + (waistY - bottomY) * u : waistY + (topY - waistY) * u;
         const info = wrapperBaseAt(theta, y, waistY);
 
         const pleat =
-          Math.sin(theta * 11 + 0.4) * 0.55 +
-          Math.sin(theta * 19 - s * 2.2) * 0.28 +
-          Math.cos(theta * 6 + 1.1) * 0.45 +
+          Math.sin(theta * 11 + 0.4) * 0.52 +
+          Math.sin(theta * 19 - s * 2.2) * 0.26 +
+          Math.cos(theta * 6 + 1.1) * 0.44 +
           Math.sin(theta * 31 + s * 3.5) * 0.10 +
           Math.cos(theta * 53 - s * 5.0) * 0.04;
         const r = info.baseR + pleat * info.pleatAmp;
@@ -771,10 +823,14 @@
     const norms = M.computeSheetNormals(grid, nS, nT);
     for (let i = 0; i < nS; i++) {
       const s = i / (nS - 1);
-      const edgeLight = (M.smoothstep(0.92, 1.0, s) + M.smoothstep(0.08, 0.0, s) * 0.45) * 0.42;
-      const waistCrease = M.smoothstep(0.20, 0.0, Math.abs(s - 0.30)) * 0.46;
-      const upperMix = M.smoothstep(0.42, 0.96, s) * 0.54;
-      const baseDelay = 0.24 + Math.abs(s - 0.30) * 1.52;
+      const isBot = s < 0.28;
+      const u = isBot ? s / 0.28 : (s - 0.28) / 0.72;
+      const edgeLight = (M.smoothstep(0.94, 1.0, s) * 0.34 + M.smoothstep(0.05, 0.0, s) * 0.18);
+      const waistCrease = M.smoothstep(0.18, 0.0, Math.abs(s - 0.28)) * 0.52;
+      const upperMix = M.smoothstep(0.38, 0.96, s) * 0.48;
+      // Nếp bóng rãnh trong họng phễu ngay dưới tán hoa
+      const skirtShade = isBot ? M.smoothstep(0.55, 0.0, u) * 0.22 : 0;
+      const baseDelay = 0.24 + Math.abs(s - 0.28) * 1.48;
       const rowOff = i * nT;
 
       for (let j = 0; j < nT; j++) {
@@ -783,20 +839,21 @@
         const pleatWave = Math.sin(theta * 11 + 0.4);
         const pleatShade = 0.5 + 0.5 * pleatWave;
         const pwPos = pleatWave > 0 ? pleatWave : 0;
-        const ridgeHi = pwPos * pwPos * pwPos * pwPos * 0.22;
-        // Sợi giấy kraft đan chéo (dọc + ngang vi mô)
+        const ridgeHi = pwPos * pwPos * pwPos * pwPos * 0.18;
+
+        // Sợi giấy kraft mộc đan chéo tinh tế
         const fiber =
           0.92 +
-          0.09 * Math.sin(theta * 79 + s * 18) +
-          0.05 * Math.cos(theta * 143 - s * 29) +
-          0.04 * Math.sin(s * 240 + theta * 21);
+          0.08 * Math.sin(theta * 88 + s * 20) +
+          0.045 * Math.cos(theta * 157 - s * 32) +
+          0.035 * Math.sin(s * 260 + theta * 23);
 
-        const mT = 0.30 + 0.62 * pleatShade;
+        const mT = 0.28 + 0.62 * pleatShade;
         let r = cDk[0] + (cMd[0] - cDk[0]) * mT;
         let g = cDk[1] + (cMd[1] - cDk[1]) * mT;
         let b = cDk[2] + (cMd[2] - cDk[2]) * mT;
 
-        const lT = M.clamp(upperMix + ridgeHi, 0, 0.85);
+        const lT = M.clamp(upperMix + ridgeHi, 0, 0.78);
         r += (cLt[0] - r) * lT;
         g += (cLt[1] - g) * lT;
         b += (cLt[2] - b) * lT;
@@ -805,20 +862,38 @@
         g += (cCr[1] - g) * edgeLight;
         b += (cCr[2] - b) * edgeLight;
 
-        r += (cSh[0] - r) * waistCrease;
-        g += (cSh[1] - g) * waistCrease;
-        b += (cSh[2] - b) * waistCrease;
-
-        const grain = fiber * (0.93 + 0.14 * rng.random());
         const idx = (rowOff + j) * 3;
         const x = grid[idx], y = grid[idx + 1], z = grid[idx + 2];
+
+        // Bóng thắt eo ruy-băng
+        const ribbonShadow = M.smoothstep(0.115, 0.045, Math.abs(y - waistY)) * 0.42;
+        const darkMix = M.clamp(waistCrease + ribbonShadow + skirtShade, 0, 0.76);
+        r += (cSh[0] - r) * darkMix;
+        g += (cSh[1] - g) * darkMix;
+        b += (cSh[2] - b) * darkMix;
+
+        // Bóng tiếp xúc & ánh phản xạ hồng nhẹ từ hoa tulip
+        if (!isBot && y > waistY + 0.68 && bcLen > 0) {
+          const fl = sampleFlowerLighting(x, y, z, bloomCenters, bcLen);
+          const fAO = fl[0] * 0.48;
+          r += (cSh[0] - r) * fAO;
+          g += (cSh[1] - g) * fAO;
+          b += (cSh[2] - b) * fAO;
+          const rb = fl[1] * M.smoothstep(0.45, 0.96, u);
+          r += (cRose[0] - r) * rb;
+          g += (cRose[1] - g) * rb;
+          b += (cRose[2] - b) * rb;
+        }
+
+        const grain = fiber * (0.93 + 0.14 * rng.random());
         const ja = rng.random() * M.TAU;
-        const jr = 0.04 + rng.random() * 0.30;
-        const beadSize = M.lerp(0.017, 0.040, Math.min(1, rad / 1.28)) * invDensity * 1.16;
+        const jr = 0.04 + rng.random() * 0.28;
+        // Cỡ hạt nhỏ gọn đồng nhất với cánh hoa (không còn to gấp đôi như bản cũ)
+        const beadSize = M.lerp(0.013, 0.0255, Math.min(1, rad / 1.18)) * invDensity * 1.12;
 
         builder.push(
           x, y, z, x, y, z,
-          x + Math.cos(ja) * jr, y - (0.05 + rng.random() * 0.44), z + Math.sin(ja) * jr,
+          x + Math.cos(ja) * jr, y - (0.05 + rng.random() * 0.42), z + Math.sin(ja) * jr,
           norms[idx], norms[idx + 1], norms[idx + 2],
           norms[idx], norms[idx + 1], norms[idx + 2],
           r * grain, g * grain, b * grain,
@@ -827,18 +902,18 @@
       }
     }
 
-    // 2. 5 tấm giấy gấp chéo xếp tầng phía sau & hai bên (luôn bọc phía ngoài phễu chính)
+    // 2. 5 tấm giấy gấp chéo xếp tầng phía sau & hai bên (ôm sát thân phễu, sắc kraft trầm ấm)
     const sheets = [
-      { centerAng: -Math.PI * 0.50, span: 0.94, topH: 2.52, offsetR: 0.050, tint: 1.07, skew: 0.0 },
-      { centerAng: -Math.PI * 0.24, span: 0.78, topH: 2.30, offsetR: 0.082, tint: 0.97, skew: 0.22 },
-      { centerAng: -Math.PI * 0.76, span: 0.78, topH: 2.32, offsetR: 0.082, tint: 1.02, skew: -0.22 },
-      { centerAng: Math.PI * 0.06,  span: 0.50, topH: 1.62, offsetR: 0.095, tint: 0.95, skew: -0.28 },
-      { centerAng: Math.PI * 0.94,  span: 0.50, topH: 1.64, offsetR: 0.095, tint: 0.99, skew: 0.28 }
+      { centerAng: -Math.PI * 0.50, span: 0.90, topH: 2.34, offsetR: 0.016, tint: 1.04, skew: 0.00 },
+      { centerAng: -Math.PI * 0.24, span: 0.74, topH: 2.12, offsetR: 0.028, tint: 0.94, skew: 0.24 },
+      { centerAng: -Math.PI * 0.76, span: 0.74, topH: 2.14, offsetR: 0.028, tint: 0.99, skew: -0.24 },
+      { centerAng:  Math.PI * 0.08, span: 0.48, topH: 1.56, offsetR: 0.034, tint: 0.91, skew: -0.30 },
+      { centerAng:  Math.PI * 0.92, span: 0.48, topH: 1.58, offsetR: 0.034, tint: 0.96, skew: 0.30 }
     ];
 
     sheets.forEach((sh, shIdx) => {
-      const rN = seg(50, density, 30);
-      const cN = seg(54, density, 32);
+      const rN = seg(68, density, 40);
+      const cN = seg(74, density, 44);
       const sg = new Float32Array(rN * cN * 3);
       for (let i = 0; i < rN; i++) {
         const s = i / (rN - 1);
@@ -847,11 +922,11 @@
         for (let j = 0; j < cN; j++) {
           const u = (j / (cN - 1)) * 2 - 1;
           const theta = sh.centerAng + u * spanS;
-          const peak = 1.0 - 0.24 * Math.abs(u - sh.skew);
-          const y = M.lerp(waistY + 0.06, waistY + sh.topH * peak, s);
+          const peak = 1.0 - 0.22 * Math.abs(u - sh.skew);
+          const y = M.lerp(waistY + 0.04, waistY + sh.topH * peak, s);
           const info = wrapperBaseAt(theta, y, waistY);
-          const fold = (0.022 * Math.sin(u * Math.PI * 3) + 0.009 * Math.cos(u * Math.PI * 7)) * s;
-          const r = info.baseR + info.pleatAmp * 1.45 + 0.02 + sh.offsetR * Math.pow(s, 0.65) + fold;
+          const fold = (0.014 * Math.sin(u * Math.PI * 3) + 0.006 * Math.cos(u * Math.PI * 7)) * s;
+          const r = info.baseR + info.pleatAmp * 1.42 + 0.008 + sh.offsetR * Math.pow(s, 0.72) + fold;
           const idx = (rowOff + j) * 3;
           sg[idx]     = Math.cos(theta) * r * WRAP_SX;
           sg[idx + 1] = y;
@@ -861,26 +936,50 @@
       const sn = M.computeSheetNormals(sg, rN, cN);
       for (let i = 0; i < rN; i++) {
         const s = i / (rN - 1);
-        const beadSize = (0.018 + 0.018 * s) * invDensity * 1.16;
-        const baseDelay = 0.52 + s * 1.05 + shIdx * 0.07;
+        const beadSize = (0.0135 + 0.0105 * s) * invDensity * 1.12;
+        const baseDelay = 0.50 + s * 1.02 + shIdx * 0.07;
+        const waistDark = M.smoothstep(0.22, 0.0, s) * 0.48;
         const rowOff = i * cN;
         for (let j = 0; j < cN; j++) {
           const u = (j / (cN - 1)) * 2 - 1;
-          const rim = M.clamp(M.smoothstep(0.90, 1.0, s) + M.smoothstep(0.88, 1.0, Math.abs(u)), 0, 1) * 0.34;
-          const cu = (u - sh.skew) * 16.666;
-          const crease = Math.exp(-cu * cu) * 0.18 * s;
-          const cT = M.clamp(0.32 * s + rim + crease, 0, 0.92);
-          const r = cMd[0] + (cCr[0] - cMd[0]) * cT;
-          const g = cMd[1] + (cCr[1] - cMd[1]) * cT;
-          const b = cMd[2] + (cCr[2] - cMd[2]) * cT;
-          const grain = sh.tint * (0.93 + 0.14 * rng.random());
+          // Chỉ nhấn sáng mảnh ngay sát mép ngoài và sống gấp
+          const rim = M.clamp(M.smoothstep(0.95, 1.0, s) + M.smoothstep(0.93, 1.0, Math.abs(u)), 0, 1) * 0.30;
+          const cu = (u - sh.skew) * 18.0;
+          const crease = Math.exp(-cu * cu) * 0.14 * s;
+          const cT = M.clamp(0.18 * s + crease, 0, 0.65);
+          let r = cDk[0] + (cLt[0] - cDk[0]) * (0.42 + 0.42 * s + cT * 0.35);
+          let g = cDk[1] + (cLt[1] - cDk[1]) * (0.42 + 0.42 * s + cT * 0.35);
+          let b = cDk[2] + (cLt[2] - cDk[2]) * (0.42 + 0.42 * s + cT * 0.35);
+
+          r += (cCr[0] - r) * rim;
+          g += (cCr[1] - g) * rim;
+          b += (cCr[2] - b) * rim;
+
+          r += (cSh[0] - r) * waistDark;
+          g += (cSh[1] - g) * waistDark;
+          b += (cSh[2] - b) * waistDark;
+
           const idx = (rowOff + j) * 3;
           const x = sg[idx], y = sg[idx + 1], z = sg[idx + 2];
+
+          if (y > waistY + 0.72 && bcLen > 0) {
+            const fl = sampleFlowerLighting(x, y, z, bloomCenters, bcLen);
+            const fAO = fl[0] * 0.32;
+            r += (cSh[0] - r) * fAO;
+            g += (cSh[1] - g) * fAO;
+            b += (cSh[2] - b) * fAO;
+            const rb = fl[1] * 0.75 * s;
+            r += (cRose[0] - r) * rb;
+            g += (cRose[1] - g) * rb;
+            b += (cRose[2] - b) * rb;
+          }
+
+          const grain = sh.tint * (0.93 + 0.14 * rng.random());
           const ja = rng.random() * M.TAU;
-          const jr = 0.04 + rng.random() * 0.28;
+          const jr = 0.04 + rng.random() * 0.26;
           builder.push(
             x, y, z, x, y, z,
-            x + Math.cos(ja) * jr, y - (0.05 + rng.random() * 0.40), z + Math.sin(ja) * jr,
+            x + Math.cos(ja) * jr, y - (0.05 + rng.random() * 0.38), z + Math.sin(ja) * jr,
             sn[idx], sn[idx + 1], sn[idx + 2],
             sn[idx], sn[idx + 1], sn[idx + 2],
             r * grain, g * grain, b * grain,
@@ -890,9 +989,9 @@
       }
     });
 
-    // 3. Viền giấy lụa kem mỏng gợn sóng lót bên trong (tạo chiều sâu sang trọng)
-    const tS = seg(16, density, 10);
-    const tT = seg(120, density, 72);
+    // 3. Lớp lót kraft nâu-hồng trầm bên trong miệng phễu (thay viền trắng chói để hòa quyện tự nhiên)
+    const tS = seg(24, density, 14);
+    const tT = seg(192, density, 116);
     const tg = new Float32Array(tS * tT * 3);
     for (let i = 0; i < tS; i++) {
       const s = i / (tS - 1);
@@ -901,12 +1000,11 @@
         const theta = (M.TAU * j) / tT;
         const front = Math.sin(theta);
         const topY = wrapperRimY(theta, waistY);
-        const ruffle = (0.035 * Math.sin(theta * 14 + 0.7) + 0.016 * Math.cos(theta * 23)) * s;
-        const y = M.lerp(topY - 0.34, topY + 0.04 + ruffle, s);
+        const ruffle = (0.018 * Math.sin(theta * 14 + 0.7) + 0.008 * Math.cos(theta * 23)) * s;
+        const y = M.lerp(topY - 0.56, topY - 0.01 + ruffle, s);
         const info = wrapperBaseAt(theta, y, waistY);
-        // Luôn nằm phía trong lòng giấy kraft để không bao giờ lộ ra mặt sau
-        const inset = info.pleatAmp * 1.45 + 0.042 + 0.025 * (1 - s);
-        const r = Math.max(0.18, info.baseR - inset + ruffle * 0.22);
+        const inset = info.pleatAmp * 1.42 + 0.022 + 0.032 * (1 - s);
+        const r = Math.max(0.18, info.baseR - inset);
         const idx = (rowOff + j) * 3;
         tg[idx]     = Math.cos(theta) * r * WRAP_SX;
         tg[idx + 1] = y;
@@ -920,15 +1018,27 @@
       for (let j = 0; j < tT; j++) {
         const idx = (rowOff + j) * 3;
         const x = tg[idx], y = tg[idx + 1], z = tg[idx + 2];
-        const shade = 0.88 + 0.16 * s + 0.08 * rng.random();
+        const blend = Math.pow(s, 0.85);
+        let r = cInDk[0] + (cInMd[0] - cInDk[0]) * blend;
+        let g = cInDk[1] + (cInMd[1] - cInDk[1]) * blend;
+        let b = cInDk[2] + (cInMd[2] - cInDk[2]) * blend;
+        if (bcLen > 0) {
+          const fl = sampleFlowerLighting(x, y, z, bloomCenters, bcLen);
+          r += (cRose[0] - r) * fl[1] * 0.65 * s;
+          g += (cRose[1] - g) * fl[1] * 0.65 * s;
+          b += (cRose[2] - b) * fl[1] * 0.65 * s;
+          const dark = 1.0 - fl[0] * 0.42;
+          r *= dark; g *= dark; b *= dark;
+        }
+        const grain = 0.92 + 0.16 * rng.random();
         const ja = rng.random() * M.TAU;
         builder.push(
           x, y, z, x, y, z,
-          x + Math.cos(ja) * 0.22, y - 0.28, z + Math.sin(ja) * 0.22,
+          x + Math.cos(ja) * 0.18, y - 0.24, z + Math.sin(ja) * 0.18,
           tn[idx], tn[idx + 1], tn[idx + 2],
           tn[idx], tn[idx + 1], tn[idx + 2],
-          cTis[0] * shade, cTis[1] * shade, cTis[2] * shade,
-          0.021 * invDensity, 0.95 + s * 0.55 + rng.random() * 0.12, 0.16, rng.random()
+          r * grain, g * grain, b * grain,
+          0.0175 * invDensity, 0.85 + s * 0.50 + rng.random() * 0.12, 0.11, rng.random()
         );
       }
     }
@@ -937,7 +1047,7 @@
   // Thêm dải ruy-băng lụa hồng có vân dệt chéo & viền sáng sắc nét
   function addRibbon(builder, rng, waistY, density, invDensity) {
     const cDk = PALETTE.RIBBON_DARK, cMd = PALETTE.RIBBON_MID, cLt = PALETTE.RIBBON_LIGHT, cEd = PALETTE.RIBBON_EDGE;
-    const beadSize = 0.0185 * invDensity;
+    const beadSize = 0.0155 * invDensity;
 
     function pushRibbonBead(x, y, z, nx, ny, nz, uAbs, sVal, shadeBoost, isFront, delay, sz) {
       const weave = 0.94 + 0.08 * Math.sin(sVal * 180 + uAbs * 28);
@@ -970,7 +1080,7 @@
       const v = i / (nY - 1);
       const uAbs = Math.abs(v * 2 - 1);
       const y = waistY + (v - 0.5) * 0.16;
-      const r = 0.196 + 0.010 * Math.sin(v * Math.PI);
+      const r = 0.172 + 0.009 * Math.sin(v * Math.PI);
       for (let j = 0; j < nT; j++) {
         const theta = (M.TAU * j) / nT;
         const ct = Math.cos(theta), st = Math.sin(theta);
@@ -979,7 +1089,7 @@
     }
 
     // 2. Nút thắt chính giữa mặt trước
-    const knotZ = 0.196 * WRAP_SZ + 0.034;
+    const knotZ = 0.172 * WRAP_SZ + 0.028;
     const knotCount = seg(240, density * density, 110);
     for (let i = 0; i < knotCount; i++) {
       const a = rng.random() * M.TAU;
@@ -1074,36 +1184,47 @@
     const density = preset.density;
     const invDensity = 1 / density;
     const rng = M.createRng(seed || 202604);
-    const estCap = Math.ceil(308000 * density * density) + 8000;
+    const estCap = Math.ceil(358000 * density * density) + 10000;
     const builder = new PackedBeadBuilder(estCap);
-    const waistY = -0.68;
+    const waistY = -0.72;
 
     const tulipSpecs = [
       // Tầng đỉnh (4 bông)
-      { x: -0.02, y: 0.84, z: -0.08, tx: 0.04,  tz: 0.00,  s: 1.03 },
-      { x: -0.34, y: 0.76, z: -0.06, tx: -0.18, tz: 0.02,  s: 0.98 },
-      { x: 0.33,  y: 0.77, z: -0.07, tx: 0.18,  tz: 0.02,  s: 0.99 },
-      { x: 0.00,  y: 0.80, z: -0.36, tx: 0.00,  tz: -0.16, s: 0.95 },
+      { x: -0.02, y: 0.84, z: -0.05, tx: 0.04,  tz: 0.04,  s: 1.05 },
+      { x: -0.34, y: 0.77, z: -0.03, tx: -0.18, tz: 0.06,  s: 1.00 },
+      { x: 0.33,  y: 0.78, z: -0.04, tx: 0.18,  tz: 0.06,  s: 1.01 },
+      { x: 0.00,  y: 0.81, z: -0.34, tx: 0.00,  tz: -0.14, s: 0.97 },
 
-      // Tầng giữa (8 bông — các bông sau ngả nhẹ lên trên để nằm gọn trong phễu giấy)
-      { x: -0.21, y: 0.62, z: 0.22,  tx: -0.14, tz: 0.26,  s: 1.02 },
-      { x: 0.22,  y: 0.62, z: 0.21,  tx: 0.15,  tz: 0.25,  s: 1.01 },
-      { x: -0.52, y: 0.56, z: 0.04,  tx: -0.30, tz: 0.12,  s: 0.95 },
-      { x: 0.52,  y: 0.57, z: 0.03,  tx: 0.30,  tz: 0.10,  s: 0.96 },
-      { x: -0.34, y: 0.69, z: -0.29, tx: -0.18, tz: -0.14, s: 0.93 },
-      { x: 0.34,  y: 0.70, z: -0.28, tx: 0.18,  tz: -0.14, s: 0.93 },
-      { x: -0.16, y: 0.72, z: -0.42, tx: -0.08, tz: -0.18, s: 0.90 },
-      { x: 0.17,  y: 0.73, z: -0.41, tx: 0.09,  tz: -0.18, s: 0.90 },
+      // Tầng giữa (8 bông — ôm tròn sát vành giấy gói)
+      { x: -0.22, y: 0.62, z: 0.25,  tx: -0.14, tz: 0.28,  s: 1.03 },
+      { x: 0.22,  y: 0.62, z: 0.24,  tx: 0.15,  tz: 0.27,  s: 1.02 },
+      { x: -0.52, y: 0.59, z: 0.05,  tx: -0.26, tz: 0.12,  s: 0.96 },
+      { x: 0.52,  y: 0.60, z: 0.04,  tx: 0.26,  tz: 0.10,  s: 0.97 },
+      { x: -0.33, y: 0.71, z: -0.27, tx: -0.18, tz: -0.12, s: 0.94 },
+      { x: 0.33,  y: 0.72, z: -0.26, tx: 0.18,  tz: -0.12, s: 0.94 },
+      { x: -0.15, y: 0.75, z: -0.39, tx: -0.08, tz: -0.16, s: 0.91 },
+      { x: 0.16,  y: 0.76, z: -0.38, tx: 0.09,  tz: -0.16, s: 0.91 },
 
-      // Tầng trước & viền ngoài (7 bông)
-      { x: 0.00,  y: 0.44, z: 0.46,  tx: 0.02,  tz: 0.46,  s: 1.02 },
-      { x: -0.36, y: 0.39, z: 0.37,  tx: -0.26, tz: 0.42,  s: 0.96 },
-      { x: 0.37,  y: 0.40, z: 0.38,  tx: 0.27,  tz: 0.42,  s: 0.96 },
-      { x: -0.62, y: 0.42, z: -0.06, tx: -0.34, tz: 0.04,  s: 0.91 },
-      { x: 0.62,  y: 0.43, z: -0.07, tx: 0.34,  tz: 0.04,  s: 0.91 },
-      { x: -0.48, y: 0.56, z: -0.26, tx: -0.24, tz: -0.12, s: 0.89 },
-      { x: 0.48,  y: 0.57, z: -0.26, tx: 0.24,  tz: -0.12, s: 0.89 }
+      // Tầng trước & viền ngoài (7 bông — hàng trước tràn nhẹ qua cổ chữ V phía trước)
+      { x: 0.00,  y: 0.43, z: 0.47,  tx: 0.02,  tz: 0.46,  s: 1.04 },
+      { x: -0.35, y: 0.43, z: 0.37,  tx: -0.24, tz: 0.40,  s: 0.98 },
+      { x: 0.36,  y: 0.44, z: 0.38,  tx: 0.25,  tz: 0.40,  s: 0.98 },
+      { x: -0.56, y: 0.53, z: -0.04, tx: -0.26, tz: 0.04,  s: 0.92 },
+      { x: 0.56,  y: 0.54, z: -0.05, tx: 0.26,  tz: 0.04,  s: 0.92 },
+      { x: -0.45, y: 0.63, z: -0.23, tx: -0.22, tz: -0.10, s: 0.90 },
+      { x: 0.45,  y: 0.64, z: -0.23, tx: 0.22,  tz: -0.10, s: 0.90 }
     ];
+
+    // Tâm các bông tulip (dùng tính bóng tiếp xúc & ánh phản xạ hồng lên giấy gói)
+    const bloomCenters = new Float32Array(tulipSpecs.length * 4);
+    for (let i = 0; i < tulipSpecs.length; i++) {
+      const sp = tulipSpecs[i];
+      const ax = M.vNorm([sp.tx, 1.0, sp.tz]);
+      bloomCenters[i * 4]     = sp.x + ax[0] * 0.36 * sp.s;
+      bloomCenters[i * 4 + 1] = sp.y + ax[1] * 0.36 * sp.s;
+      bloomCenters[i * 4 + 2] = sp.z + ax[2] * 0.36 * sp.s;
+      bloomCenters[i * 4 + 3] = 0.36 * sp.s;
+    }
 
     const stemBotSegs = seg(14, density, 9);
     const stemTopSegs = seg(28, density, 16);
@@ -1114,7 +1235,7 @@
       tasks.push(() => {
         const botAng = rng.uniform(0, M.TAU);
         const botR = rng.uniform(0.02, 0.14);
-        const pBot = [-sp.x * 0.18 + Math.cos(botAng) * botR, waistY - rng.uniform(0.88, 1.04), -sp.z * 0.18 + Math.sin(botAng) * botR];
+        const pBot = [-sp.x * 0.18 + Math.cos(botAng) * botR, waistY - rng.uniform(0.76, 0.90), -sp.z * 0.18 + Math.sin(botAng) * botR];
         const pWaist = [sp.x * 0.11, waistY, sp.z * 0.11];
         const pTop = [sp.x, sp.y, sp.z];
         const pCtrl1 = [M.lerp(pWaist[0], pTop[0], 0.35), M.lerp(pWaist[1], pTop[1], 0.42), M.lerp(pWaist[2], pTop[2], 0.35)];
@@ -1141,25 +1262,37 @@
       });
     });
 
-    // Lá chia làm 2 tác vụ
-    const leafCount = 26;
-    [0, 13].forEach((startIdx) => {
-      tasks.push(() => {
-        for (let i = startIdx; i < startIdx + 13; i++) {
-          const ang = (M.TAU * i) / leafCount + rng.uniform(-0.12, 0.12);
-          const isBack = Math.sin(ang) < 0;
-          const originR = rng.uniform(0.10, 0.26);
-          const origin = [Math.cos(ang) * originR, waistY + rng.uniform(0.36, 0.66), Math.sin(ang) * originR];
-          const tilt = rng.uniform(isBack ? 0.16 : 0.28, isBack ? 0.34 : 0.52);
-          const len = rng.uniform(isBack ? 1.05 : 0.80, isBack ? 1.38 : 1.08);
-          const wid = rng.uniform(0.10, 0.17);
-          const arch = rng.uniform(isBack ? 0.06 : 0.12, isBack ? 0.14 : 0.24);
-          addLeaf(builder, rng, origin, ang, tilt, len, wid, arch, 0.90 + rng.uniform(0, 0.56), density, invDensity, waistY);
-        }
-      });
+    // 22 lá cao viền quanh vòm hoa + 12 lá cổ bản rộng lấp kín khe giữa hoa và giấy gói
+    const tallLeaves = 22;
+    tasks.push(() => {
+      for (let i = 0; i < tallLeaves; i++) {
+        const ang = (M.TAU * i) / tallLeaves + rng.uniform(-0.12, 0.12);
+        const isBack = Math.sin(ang) < 0;
+        const originR = rng.uniform(0.14, 0.28);
+        const origin = [Math.cos(ang) * originR, waistY + rng.uniform(0.42, 0.68), Math.sin(ang) * originR];
+        const tilt = rng.uniform(isBack ? 0.18 : 0.32, isBack ? 0.34 : 0.54);
+        const len = rng.uniform(isBack ? 1.12 : 0.88, isBack ? 1.44 : 1.14);
+        const wid = rng.uniform(0.11, 0.18);
+        const arch = rng.uniform(isBack ? 0.06 : 0.12, isBack ? 0.14 : 0.22);
+        addLeaf(builder, rng, origin, ang, tilt, len, wid, arch, 0.88 + rng.uniform(0, 0.52), density, invDensity, waistY);
+      }
+    });
+    tasks.push(() => {
+      const collarLeaves = 12;
+      for (let i = 0; i < collarLeaves; i++) {
+        const ang = (M.TAU * i) / collarLeaves + rng.uniform(-0.15, 0.15);
+        const isBack = Math.sin(ang) < 0;
+        const originR = rng.uniform(0.28, 0.44);
+        const origin = [Math.cos(ang) * originR, waistY + rng.uniform(0.68, 0.92), Math.sin(ang) * originR];
+        const tilt = rng.uniform(isBack ? 0.22 : 0.42, isBack ? 0.40 : 0.68);
+        const len = rng.uniform(isBack ? 0.62 : 0.48, isBack ? 0.84 : 0.66);
+        const wid = rng.uniform(0.16, 0.24);
+        const arch = rng.uniform(0.08, 0.18);
+        addLeaf(builder, rng, origin, ang, tilt, len, wid, arch, 0.94 + rng.uniform(0, 0.42), density, invDensity, waistY);
+      }
     });
 
-    tasks.push(() => addKraftWrapper(builder, rng, waistY, density, invDensity));
+    tasks.push(() => addKraftWrapper(builder, rng, waistY, density, invDensity, bloomCenters));
     tasks.push(() => addRibbon(builder, rng, waistY, density, invDensity));
 
     let mainCount = 0;

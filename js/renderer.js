@@ -156,8 +156,10 @@
 
       vec3 N = normalize(vNormal);
       vec3 V = normalize(uCamPos - vWorldPos);
+      float isInnerPaper = 0.0;
       if (dot(N, V) < 0.0) {
         N = -N;
+        if (vGloss < 0.14) isInnerPaper = 1.0;
       }
 
       vec3 L1 = normalize(vec3(-0.52, 0.82, 0.68));
@@ -170,10 +172,15 @@
       float ndotv = clamp(dot(N, V), 0.0, 1.0);
       float rim = pow(max(0.0001, 1.0 - ndotv), 2.6) * (0.35 + 0.65 * max(dot(N, L3), 0.0));
 
-      vec3 ambient = vec3(0.28, 0.24, 0.25);
+      vec3 ambient = vec3(0.28, 0.23, 0.22);
       vec3 light = ambient
         + vec3(0.96, 0.90, 0.86) * diff1 * 0.88
         + vec3(0.46, 0.40, 0.44) * diff2 * 0.45;
+      if (isInnerPaper > 0.5) {
+        // Mặt trong phễu giấy gói trầm ấm hơn nhẹ và phảng phất ánh hồng từ hoa
+        light *= vec3(0.84, 0.75, 0.74);
+        rim *= 0.42;
+      }
 
       vec3 H = normalize(L1 + V);
       float specPow = mix(10.0, 44.0, vGloss);
@@ -338,7 +345,7 @@
       if (this.mainCount <= 0) return;
 
       const bloom = M.smoothstep(1.6, 4.4, time);
-      const baseTiltZ = M.degToRad(12);
+      const baseTiltZ = M.degToRad(-10);
       const model = M.mat4Mul(M.mat4RotateY(yaw), M.mat4RotateZ(baseTiltZ));
 
       const target = [0.02, 0.06, 0.0];
@@ -437,7 +444,7 @@
       zbuf.fill(1e9);
 
       const bloom = M.smoothstep(1.6, 4.4, time);
-      const model = M.mat4Mul(M.mat4RotateY(yaw), M.mat4RotateZ(M.degToRad(12)));
+      const model = M.mat4Mul(M.mat4RotateY(yaw), M.mat4RotateZ(M.degToRad(-10)));
       const target = [0.02, 0.06, 0.0];
       const ex = target[0], ey = target[1] + Math.sin(pitch) * distance, ez = target[2] + Math.cos(pitch) * distance;
       const view = M.mat4LookAt([ex, ey, ez], target, [0, 1, 0]);
@@ -519,7 +526,8 @@
         vxW /= vLen; vyW /= vLen; vzW /= vLen;
 
         let ndv = nx * vxW + ny * vyW + nz * vzW;
-        if (ndv < 0) { nx = -nx; ny = -ny; nz = -nz; ndv = -ndv; }
+        const isBack = ndv < 0;
+        if (isBack) { nx = -nx; ny = -ny; nz = -nz; ndv = -ndv; }
 
         const diff1 = Math.max(0, nx * L1x + ny * L1y + nz * L1z);
         const diff2 = Math.max(0, nx * L2x + ny * L2y + nz * L2z);
@@ -531,9 +539,10 @@
         const hLen = Math.hypot(hx, hy, hz) || 1;
         const spec = Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hLen), 10 + 34 * gloss) * gloss * 0.70;
 
-        const lr = 0.28 + 0.96 * diff1 * 0.88 + 0.46 * diff2 * 0.45;
-        const lg = 0.24 + 0.90 * diff1 * 0.88 + 0.40 * diff2 * 0.45;
-        const lb = 0.25 + 0.86 * diff1 * 0.88 + 0.44 * diff2 * 0.45;
+        const isInner = isBack && gloss < 0.14;
+        const lr = (0.28 + 0.96 * diff1 * 0.88 + 0.46 * diff2 * 0.45) * (isInner ? 0.84 : 1.0);
+        const lg = (0.23 + 0.90 * diff1 * 0.88 + 0.40 * diff2 * 0.45) * (isInner ? 0.75 : 1.0);
+        const lb = (0.22 + 0.86 * diff1 * 0.88 + 0.44 * diff2 * 0.45) * (isInner ? 0.74 : 1.0);
 
         let cr = u8[o8 + 32] * kCol * (lr + rim * 0.42) + spec;
         let cg = u8[o8 + 33] * kCol * (lg + rim * 0.42) + spec * 0.93;

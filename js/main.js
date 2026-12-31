@@ -268,7 +268,7 @@
 
       // Khi hạt intro bắt đầu tản ra, khởi động hiệu ứng ráp hoa ngay phía sau
       if (isFirstEnter) {
-        if (!bouquetReady) showToast('Finishing 2.3M flower pixels...', 1800);
+        if (!bouquetReady) showToast('Finishing 2.7M flower pixels...', 1800);
         setTimeout(() => {
           started = true;
           animTime = 0;
