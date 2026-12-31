@@ -408,7 +408,7 @@
 
       if (now < COUNTDOWN_START_UTC) {
         this._setVisualState('locked');
-        const remainSec = Math.max(0, Math.ceil((COUNTDOWN_START_UTC - now) / 1000));
+        const remainSec = Math.max(0, Math.ceil((UNLOCK_UTC - now) / 1000));
         if (remainSec !== this.lastLockedSec) {
           const prevSec = this.lastLockedSec;
           this.lastLockedSec = remainSec;
