@@ -14,7 +14,7 @@ Trang web chúc mừng năm mới dùng chung cho bất kỳ ai mở ra, gồm:
 
 ## Cách chạy
 
-1. Giải nén **`tulip-bouquet-fyltwjns-2027-v14.zip`**.
+1. Giải nén **`tulip-bouquet-fyltwjns-2027-v16.zip`**.
 2. *(Tùy chọn nhạc nền)* Đặt file `happy-new-year.mp3` của bạn vào thư mục **`audio/`**.
 3. Nhấp đúp mở **`index.html`** bằng Chrome, Edge, Safari hoặc Firefox.
 4. Chạm/nhấp vào màn hình hoặc bấm phím bất kỳ để mở khóa âm thanh pháo hoa & nhạc nền.
