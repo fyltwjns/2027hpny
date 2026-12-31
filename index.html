@@ -14,8 +14,8 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body class="is-intro-active is-time-locked">
-  <!-- Màn hình đếm ngược giả lập 2 phút ngay khi vào trang (23:58:00 31/12/2026 -> 23:59:00 countdown -> 00:00:00 01/01/2027 GMT+7) -->
-  <section class="timelock-overlay is-locked" id="timelock-overlay" role="dialog" aria-modal="true" aria-label="Time lock">
+  <!-- Màn hình đếm ngược giả lập 10 giây ngay khi vào trang (23:59:50 31/12/2026 -> 00:00:00 01/01/2027 GMT+7) -->
+  <section class="timelock-overlay is-countdown is-final-ten" id="timelock-overlay" role="dialog" aria-modal="true" aria-label="Time lock">
     <canvas id="timelock-canvas" class="timelock-canvas" aria-hidden="true"></canvas>
 
     <div class="timelock-stage">
@@ -115,7 +115,7 @@
                 <circle class="tl-ring-progress" id="tl-ring-progress" cx="110" cy="110" r="90" />
               </svg>
               <div class="tl-ring-center">
-                <span class="tl-big-sec" id="tl-big-sec">60</span>
+                <span class="tl-big-sec" id="tl-big-sec">10</span>
                 <span class="tl-big-lbl">SECONDS</span>
               </div>
             </div>
@@ -124,7 +124,7 @@
 
           <div class="timelock-meta">
             <span class="timelock-dot" aria-hidden="true"></span>
-            <span class="timelock-clock" id="timelock-clock">23:58:00 · 31/12/2026 (GMT+7)</span>
+            <span class="timelock-clock" id="timelock-clock">23:59:50 · 31/12/2026 (GMT+7)</span>
           </div>
         </div>
       </div>
@@ -334,7 +334,7 @@
   <script defer src="js/music.js"></script>
   <script defer src="js/fireworks.js"></script>
   <script defer src="js/intro-pixel.js"></script>
-  <script defer src="js/timelock.js?v=sim2m-v3"></script>
+  <script defer src="js/timelock.js?v=sim10s-v4"></script>
   <script defer src="js/main.js"></script>
 </body>
 </html>

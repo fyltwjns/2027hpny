@@ -4,12 +4,12 @@
   const NS = (window.TulipArt = window.TulipArt || {});
 
   // Chế độ giả lập hoàn toàn (không đọc đồng hồ máy, không gọi API/server time)
-  // Bắt đầu từ 23:58:00 ngày 31/12/2026 (+07:00) -> 23:59:00 vào vòng đếm ngược 60s -> mở lúc 00:00:00 ngày 01/01/2027 (+07:00)
+  // Chỉ đếm ngược 10 giây: 23:59:50 ngày 31/12/2026 (+07:00) -> mở lúc 00:00:00 ngày 01/01/2027 (+07:00)
   const VN_OFFSET_MS = 7 * 3600 * 1000;
-  const SIM_START_UTC = Date.UTC(2026, 11, 31, 16, 58, 0);
-  const COUNTDOWN_START_UTC = Date.UTC(2026, 11, 31, 16, 59, 0);
+  const SIM_START_UTC = Date.UTC(2026, 11, 31, 16, 59, 50);
+  const COUNTDOWN_START_UTC = SIM_START_UTC;
   const UNLOCK_UTC = Date.UTC(2026, 11, 31, 17, 0, 0);
-  const COUNTDOWN_MS = UNLOCK_UTC - COUNTDOWN_START_UTC; // 60000 ms
+  const COUNTDOWN_MS = UNLOCK_UTC - COUNTDOWN_START_UTC; // 10000 ms
   const RING_CIRCUMFERENCE = 2 * Math.PI * 90;
 
   function pad2(n) {
@@ -337,9 +337,9 @@
     }
 
     _start() {
-      // Bắt đầu giả lập từ 23:58:00 ngày 31/12/2026 (GMT+7) -> 1 phút bộ đếm + 1 phút countdown
+      // Bắt đầu giả lập countdown 10 giây ngay từ 23:59:50 ngày 31/12/2026 (GMT+7)
       this.startPerf = performance.now();
-      this._setVisualState('locked');
+      this._setVisualState('countdown');
       this._tick();
     }
 
@@ -430,7 +430,7 @@
       } else {
         this._setVisualState('countdown');
         const remainMs = Math.max(0, UNLOCK_UTC - now);
-        const secInt = Math.min(60, Math.max(1, Math.ceil(remainMs / 1000)));
+        const secInt = Math.min(10, Math.max(1, Math.ceil(remainMs / 1000)));
         const frac = remainMs / COUNTDOWN_MS;
 
         if (this.elRing) {
