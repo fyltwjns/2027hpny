@@ -62,7 +62,7 @@
       } catch (fallbackErr) {
         console.error(fallbackErr);
         fallback.textContent =
-          'Không thể khởi tạo đồ họa 3D: ' +
+          'Unable to initialize 3D graphics: ' +
           (webglErr && webglErr.message ? webglErr.message : fallbackErr.message);
         fallback.hidden = false;
       }
@@ -86,10 +86,10 @@
       btnSound.classList.toggle('is-pending', pending);
       btnSound.setAttribute('aria-pressed', String(!muted));
       btnSound.title = muted
-        ? 'Bật âm thanh pháo hoa'
+        ? 'Unmute firework sound'
         : pending
-          ? 'Chạm màn hình để bật âm thanh pháo hoa'
-          : 'Tắt âm thanh pháo hoa';
+          ? 'Tap anywhere to enable firework sound'
+          : 'Mute firework sound';
     }
 
     const audio = NS.Audio ? new NS.Audio.FireworkAudio(updateSoundButton) : null;
@@ -101,10 +101,10 @@
       btnMusic.classList.toggle('is-missing', st.missing);
       btnMusic.setAttribute('aria-pressed', String(st.playing));
       btnMusic.title = st.missing
-        ? 'Chưa có audio/happy-new-year.mp3 — bấm để chọn file MP3 từ máy'
+        ? 'Missing audio/happy-new-year.mp3 — click to pick a local MP3'
         : st.playing
-          ? 'Đang phát: ' + st.title + ' (bấm để dừng · Shift+Click đổi bài)'
-          : 'Phát nhạc nền: ' + st.title + ' (Shift+Click đổi bài)';
+          ? 'Playing: ' + st.title + ' (click to pause · Shift+Click to switch)'
+          : 'Play music: ' + st.title + ' (Shift+Click to switch)';
       if (audio && audio.setMusicDuck) {
         audio.setMusicDuck(st.playing);
       }
@@ -136,7 +136,7 @@
       btnSound.addEventListener('click', (e) => {
         e.stopPropagation();
         const isOn = audio.toggle();
-        showToast(isOn ? 'Đã bật âm thanh pháo hoa' : 'Đã tắt âm thanh', 1600);
+        showToast(isOn ? 'Firework sound on' : 'Firework sound muted', 1600);
       });
     }
 
@@ -156,14 +156,14 @@
       isRebuilding = true;
       const preset = NS.Bouquet.QUALITY_PRESETS[key] || NS.Bouquet.QUALITY_PRESETS.uhd;
       if (fireworks) fireworks.setQualityScale(preset.fwScale);
-      if (notifyUser) showToast('Đang tạo ' + preset.label + '...', 0);
+      if (notifyUser) showToast('Building ' + preset.label + '...', 0);
 
       cancelBuild = NS.Bouquet.buildBouquetAsync(
         202604,
         key,
         (prog) => {
           if (notifyUser && prog < 0.99) {
-            showToast('Đang tạo ' + preset.label + ' · ' + Math.round(prog * 100) + '%', 0);
+            showToast('Building ' + preset.label + ' · ' + Math.round(prog * 100) + '%', 0);
           }
         },
         (data) => {
@@ -176,7 +176,7 @@
               const totalText = data.mainCount >= 1000000
                 ? (data.mainCount / 1000000).toFixed(2) + 'M'
                 : Math.round(data.mainCount / 1000) + 'K';
-              showToast(preset.label + ' · ' + totalText + ' pixel', 2200);
+              showToast(preset.label + ' · ' + totalText + ' pixels', 2200);
             }
           } catch (err) {
             console.warn('Lỗi tải VRAM ở mức ' + key + ':', err);
@@ -186,10 +186,10 @@
               const lower = fallbackChain[nextIdx];
               qualityIdx = qualityOrder.indexOf(lower);
               updateQualityButton(lower);
-              showToast('GPU đầy bộ nhớ, tự hạ xuống ' + lower.toUpperCase() + '...', 2200);
+              showToast('GPU memory full — switching to ' + lower.toUpperCase() + '...', 2200);
               loadBouquetQuality(lower, true, true);
             } else {
-              showToast('Không đủ bộ nhớ đồ họa cho mức ' + preset.label, 2800);
+              showToast('Not enough GPU memory for ' + preset.label, 2800);
             }
           }
         },
@@ -197,7 +197,7 @@
           cancelBuild = null;
           isRebuilding = false;
           console.error(err);
-          showToast('Không đủ RAM cho mức ' + preset.label, 2600);
+          showToast('Not enough memory for ' + preset.label, 2600);
         }
       );
     }
@@ -268,7 +268,7 @@
 
       // Khi hạt intro bắt đầu tản ra, khởi động hiệu ứng ráp hoa ngay phía sau
       if (isFirstEnter) {
-        if (!bouquetReady) showToast('Đang hoàn thiện 2,3M pixel hoa...', 1800);
+        if (!bouquetReady) showToast('Finishing 2.3M flower pixels...', 1800);
         setTimeout(() => {
           started = true;
           animTime = 0;
@@ -289,7 +289,7 @@
         introExiting = false;
         document.body.classList.remove('is-intro-active');
         if (isFirstEnter) {
-          pixelIntro.setButtonLabel('Tiếp tục ngắm hoa');
+          pixelIntro.setButtonLabel('Back to bouquet');
         }
       });
     }

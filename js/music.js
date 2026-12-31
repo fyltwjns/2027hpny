@@ -132,16 +132,16 @@
         this.playing = true;
         this._fadeTo(this.targetVolume, 1400);
         this._notify();
-        if (this.onToast) this.onToast('♪ Đang phát: ' + this.trackTitle, 2600);
+        if (this.onToast) this.onToast('♪ Playing: ' + this.trackTitle, 2600);
       }).catch((err) => {
         console.warn('Không phát được file nhạc:', err);
-        if (this.onToast) this.onToast('Không phát được file nhạc này', 2400);
+        if (this.onToast) this.onToast('Could not play this audio file', 2400);
       });
     }
 
     openPicker() {
       if (this.fileInput) {
-        if (this.onToast) this.onToast('Chọn file MP3 (vd: happy-new-year.mp3)', 2800);
+        if (this.onToast) this.onToast('Choose an MP3 file (e.g. happy-new-year.mp3)', 2800);
         this.fileInput.click();
       }
     }
@@ -165,7 +165,7 @@
           this.playing = false;
           this._notify();
         });
-        if (this.onToast) this.onToast('Đã tạm dừng nhạc nền', 1600);
+        if (this.onToast) this.onToast('Music paused', 1600);
       } else {
         this.userPaused = false;
         this.el.volume = 0;

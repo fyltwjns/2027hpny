@@ -645,11 +645,19 @@
     const mCanvas = document.createElement('canvas');
     const mCtx = mCanvas.getContext('2d');
 
-    // Căn tiêu đề gọn 1 dòng trên màn hình rộng, tự ngắt cân đối trên màn hình nhỏ
-    const maxTitleW = Math.min(720, w - 38);
+    // Tách tiêu đề 2 dòng cân đối ("Happy New Year," / "tôm!")
+    const maxTitleW = Math.min(680, w - 38);
     mCtx.font = titleFont;
-    const rawTitle = (copy.title || 'Happy New Year!').trim();
-    const titleLines = wrapBalanced(mCtx, rawTitle, maxTitleW);
+    const rawTitle = (copy.title || 'Happy New Year, tôm!').trim();
+    const parts = rawTitle.split(/\s+/);
+    let titleLines;
+    if (parts.length === 4 && parts[3].length <= 6) {
+      const l1 = parts.slice(0, 3).join(' ');
+      const l2 = parts[3];
+      titleLines = mCtx.measureText(l1).width <= maxTitleW ? [l1, l2] : wrapText(mCtx, rawTitle, maxTitleW);
+    } else {
+      titleLines = wrapBalanced(mCtx, rawTitle, maxTitleW);
+    }
 
     // Ngắt dòng lời chúc
     const maxWishW = Math.min(580, w - 42);
@@ -658,7 +666,7 @@
 
     // Đo kích thước nút
     mCtx.font = btnFont;
-    const btnLabel = copy.buttonLabel || 'Mở bó hoa';
+    const btnLabel = copy.buttonLabel || 'Open bouquet';
     const btnTextW = mCtx.measureText(btnLabel).width + 9 + mCtx.measureText('→').width;
     const btnW = Math.ceil(btnTextW + 52);
     const btnH = 44;
@@ -837,7 +845,7 @@
 
     // 6. Subhint: nhấn nút trên hoặc phím Enter
     {
-      const text = copy.subhint || 'nhấn nút trên hoặc phím Enter';
+      const text = copy.subhint || 'tap anywhere for fireworks · click or press Enter';
       mCtx.font = subFont;
       const tw = mCtx.measureText(text).width;
       const pad = 10;
@@ -1364,7 +1372,7 @@
       this.dpr = 1;
       this.btnRect = { x: 0, y: 0, w: 180, h: 44 };
       this.onExitComplete = null;
-      this.buttonLabel = 'Mở bó hoa';
+      this.buttonLabel = 'Open bouquet';
 
       this.copy = this._readCopy();
       this._initBackend();
@@ -1392,12 +1400,12 @@
       }
       return {
         kicker: getText('intro-kicker', 'fyltwjns.dev · 2027'),
-        title: getText('intro-title', 'Happy New Year!'),
+        title: getText('intro-title', 'Happy New Year, tôm!'),
         wish: getText(
           'intro-wish',
-          'Chúc bạn một năm 2027 thật nhiều sức khỏe, bình an và luôn rạng rỡ niềm vui. Mong mọi ước mơ và dự định sắp tới đều nhẹ nhàng nở rộ thật trọn vẹn nhé!'
+          'Wishing you a 2027 filled with good health, peace, and endless joy. May every dream and plan ahead bloom gently into something wonderful!'
         ),
-        subhint: getText('intro-subhint', 'nhấn nút trên hoặc phím Enter'),
+        subhint: getText('intro-subhint', 'tap anywhere for fireworks · click or press Enter'),
         buttonLabel: this.buttonLabel
       };
     }
