@@ -14,6 +14,7 @@
     const codeViewport = document.getElementById('code-viewport');
     const codeLines = document.getElementById('code-lines');
 
+    const timelockOverlay = document.getElementById('timelock-overlay');
     const fireworksCanvas = document.getElementById('fireworks-canvas');
     const introOverlay = document.getElementById('intro-overlay');
     const introCanvas = document.getElementById('intro-canvas');
@@ -124,9 +125,12 @@
       });
     }
 
+    const ENABLE_TIMELOCK = true;
+    let siteUnlocked = !ENABLE_TIMELOCK || !(timelockOverlay && NS.TimeLock);
+
     const unlockAudioOnce = () => {
       if (audio) audio.unlock();
-      if (music) music.tryAutoPlay();
+      if (siteUnlocked && music) music.tryAutoPlay();
     };
     window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
     window.addEventListener('keydown', unlockAudioOnce, { passive: true });
@@ -143,7 +147,7 @@
     // Khởi tạo nền pháo hoa nghệ thuật pixel chạy xuyên suốt intro và bó hoa (220.000 hạt GPU)
     const fireworks =
       fireworksCanvas && NS.Fireworks
-        ? new NS.Fireworks.PixelFireworks(fireworksCanvas, audio)
+        ? new NS.Fireworks.PixelFireworks(fireworksCanvas, audio, siteUnlocked)
         : null;
 
     let bouquetReady = false;
@@ -308,16 +312,19 @@
 
     if (introOverlay && fireworks) {
       introOverlay.addEventListener('pointerdown', (e) => {
-        if (!introVisible || introExiting) return;
-        if (e.target === btnEnter || e.target.closest('.audio-dock')) return;
+        if (!siteUnlocked || !introVisible || introExiting) return;
+        if (e.target.closest('#btn-enter') || e.target.closest('.letter-sheet') || e.target.closest('.audio-dock')) return;
         if (audio) audio.unlock();
         fireworks.launch(e.clientX, e.clientY, true);
       });
     }
 
     if (btnEnter) {
-      btnEnter.addEventListener('click', dismissIntro);
-      if (introVisible) {
+      btnEnter.addEventListener('click', () => {
+        if (!siteUnlocked) return;
+        dismissIntro();
+      });
+      if (introVisible && siteUnlocked) {
         setTimeout(() => btnEnter.focus({ preventScroll: true }), 850);
       }
     }
@@ -327,7 +334,7 @@
     }
 
     window.addEventListener('keydown', (e) => {
-      if (!introVisible) return;
+      if (!siteUnlocked || !introVisible) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         dismissIntro();
@@ -483,47 +490,75 @@
       new ResizeObserver(onResize).observe(wrap);
     }
 
+    // Khởi tạo khóa thời gian thực giờ Hà Nội (đến 23:59:00 -> đếm ngược 1 phút -> mở lúc 00:00:00)
+    if (!siteUnlocked && timelockOverlay && NS.TimeLock) {
+      new NS.TimeLock.HanoiTimeLock(timelockOverlay, {
+        onUnlock(wasLiveCountdown) {
+          siteUnlocked = true;
+          document.body.classList.remove('is-time-locked');
+          if (fireworks) {
+            fireworks.resize();
+            fireworks.celebrateOpening();
+            if (wasLiveCountdown) {
+              fireworks.celebrate(5, 0.14);
+            }
+          }
+          if (pixelIntro) {
+            pixelIntro.replay();
+          }
+          if (btnEnter && introVisible) {
+            setTimeout(() => btnEnter.focus({ preventScroll: true }), 850);
+          }
+          if (music) {
+            music.tryAutoPlay();
+          }
+        }
+      });
+    }
+
     // Vòng lặp render 60 FPS
     let lastTs = performance.now();
     function frame(now) {
       const dt = Math.min((now - lastTs) / 1000, 0.05);
       lastTs = now;
 
-      if (started && !paused) {
-        animTime += dt;
-        if (!isDragging && activePointers.size === 0) {
-          autoYaw += dt * 0.34;
+      if (siteUnlocked) {
+        if (started && !paused) {
+          animTime += dt;
+          if (!isDragging && activePointers.size === 0) {
+            autoYaw += dt * 0.34;
+          }
+          if (!document.body.classList.contains('is-intro-active')) {
+            codePanel.update(dt);
+          }
         }
-        if (!document.body.classList.contains('is-intro-active')) {
-          codePanel.update(dt);
+
+        if (!isDragging) {
+          userYawOffset += velX;
+          userPitchOffset = M.clamp(userPitchOffset + velY, -0.75, 1.05);
+          velX *= Math.pow(0.08, dt);
+          velY *= Math.pow(0.08, dt);
         }
-      }
 
-      if (!isDragging) {
-        userYawOffset += velX;
-        userPitchOffset = M.clamp(userPitchOffset + velY, -0.75, 1.05);
-        velX *= Math.pow(0.08, dt);
-        velY *= Math.pow(0.08, dt);
-      }
+        if (fireworks) {
+          fireworks.updateAndRender(dt);
+        }
 
-      if (fireworks) {
-        fireworks.updateAndRender(dt);
-      }
+        if (renderer && started) {
+          const autoPitch =
+            0.18 +
+            0.38 * M.smoothstep(4.5, 10.5, animTime) * (0.5 + 0.5 * Math.sin(animTime * 0.32 - 1.2));
 
-      if (renderer && started) {
-        const autoPitch =
-          0.18 +
-          0.38 * M.smoothstep(4.5, 10.5, animTime) * (0.5 + 0.5 * Math.sin(animTime * 0.32 - 1.2));
+          distance = M.lerp(distance, targetDistance, 1 - Math.exp(-8 * dt));
+          const finalYaw = autoYaw + userYawOffset;
+          const finalPitch = M.clamp(autoPitch + userPitchOffset, -0.65, 1.18);
 
-        distance = M.lerp(distance, targetDistance, 1 - Math.exp(-8 * dt));
-        const finalYaw = autoYaw + userYawOffset;
-        const finalPitch = M.clamp(autoPitch + userPitchOffset, -0.65, 1.18);
+          renderer.render(animTime, finalYaw, finalPitch, distance);
+        }
 
-        renderer.render(animTime, finalYaw, finalPitch, distance);
-      }
-
-      if (pixelIntro && pixelIntro.active) {
-        pixelIntro.updateAndRender(dt);
+        if (pixelIntro && pixelIntro.active) {
+          pixelIntro.updateAndRender(dt);
+        }
       }
       requestAnimationFrame(frame);
     }

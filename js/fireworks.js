@@ -641,7 +641,7 @@
   // Engine chính: 220.000 hạt pixel nghệ thuật (10x v2) + kịch bản bắn
   // ------------------------------------------------------------------
   class PixelFireworks {
-    constructor(canvas, audio) {
+    constructor(canvas, audio, autoStart) {
       this.canvas = canvas;
       this.audio = audio || null;
       this.reducedMotion =
@@ -666,7 +666,11 @@
       this.lastShape = '';
 
       this.resize();
-      this.celebrateOpening();
+      if (autoStart !== false) {
+        this.celebrateOpening();
+      } else {
+        this.nextCue = 999999;
+      }
     }
 
     _initBackend() {

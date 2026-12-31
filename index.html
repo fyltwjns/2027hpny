@@ -7,10 +7,128 @@
   <meta name="description" content="Happy New Year, tôm! An interactive 3D pixel tulip bouquet with fireworks from fyltwjns.dev." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body class="is-intro-active">
+<body class="is-intro-active is-time-locked">
+  <!-- Màn hình khóa thời gian theo giờ Hà Nội thực tế (mở đếm ngược 1 phút lúc 23:59:00, mở trang lúc 00:00:00) -->
+  <section class="timelock-overlay is-syncing" id="timelock-overlay" role="dialog" aria-modal="true" aria-label="Time lock">
+    <canvas id="timelock-canvas" class="timelock-canvas" aria-hidden="true"></canvas>
+
+    <div class="timelock-stage">
+      <div class="timelock-card paper-surface">
+        <div class="paper-stack-back" aria-hidden="true"></div>
+        <div class="paper-frame" aria-hidden="true"></div>
+        <div class="timelock-flap" aria-hidden="true"></div>
+          <!-- Hoa văn góc cổ điển siêu mảnh -->
+          <svg class="paper-corner corner-tl" viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 34V10C2 5.6 5.6 2 10 2H34" />
+            <path d="M7 26V11C7 8.8 8.8 7 11 7H26" opacity="0.6" />
+            <path d="M7 14C11.5 14 14 11.5 14 7" opacity="0.8" />
+            <circle cx="11.5" cy="11.5" r="1.15" fill="currentColor" stroke="none" opacity="0.75" />
+          </svg>
+          <svg class="paper-corner corner-tr" viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 34V10C2 5.6 5.6 2 10 2H34" />
+            <path d="M7 26V11C7 8.8 8.8 7 11 7H26" opacity="0.6" />
+            <path d="M7 14C11.5 14 14 11.5 14 7" opacity="0.8" />
+            <circle cx="11.5" cy="11.5" r="1.15" fill="currentColor" stroke="none" opacity="0.75" />
+          </svg>
+          <svg class="paper-corner corner-bl" viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 34V10C2 5.6 5.6 2 10 2H34" />
+            <path d="M7 26V11C7 8.8 8.8 7 11 7H26" opacity="0.6" />
+            <path d="M7 14C11.5 14 14 11.5 14 7" opacity="0.8" />
+            <circle cx="11.5" cy="11.5" r="1.15" fill="currentColor" stroke="none" opacity="0.75" />
+          </svg>
+          <svg class="paper-corner corner-br" viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 34V10C2 5.6 5.6 2 10 2H34" />
+            <path d="M7 26V11C7 8.8 8.8 7 11 7H26" opacity="0.6" />
+            <path d="M7 14C11.5 14 14 11.5 14 7" opacity="0.8" />
+            <circle cx="11.5" cy="11.5" r="1.15" fill="currentColor" stroke="none" opacity="0.75" />
+          </svg>
+          <!-- Hình chìm hoa tulip siêu mờ in trong thớ giấy -->
+          <svg class="paper-watermark" viewBox="0 0 140 180" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M70 166C69 136 69.5 112 70 84" />
+            <path d="M70 146C44 144 26 126 18 98C42 102 60 116 70 138" />
+            <path d="M70 142C96 138 114 120 122 92C98 98 80 112 70 134" />
+            <path d="M44 64C44 38 56 18 70 10C84 18 96 38 96 64C96 80 84 91 70 91C56 91 44 80 44 64Z" />
+            <path d="M70 91C53 86 38 72 32 50C29 40 32 28 38 20C50 28 57 42 60 56" />
+            <path d="M70 91C87 86 102 72 108 50C111 40 108 28 102 20C90 28 83 42 80 56" />
+          </svg>
+
+        <div class="timelock-content">
+          <div class="timelock-head">
+            <p class="timelock-kicker">fyltwjns · 2027</p>
+            <span class="timelock-subtitle-tag">Sealed New Year Letter</span>
+          </div>
+
+          <div class="letter-ornament timelock-ornament" aria-hidden="true">
+            <span class="orn-rule"></span>
+            <svg class="orn-tulip" viewBox="0 0 28 28" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 24V13" />
+              <path d="M14 21C10.5 21 8.2 18.8 7.5 15.8C10.3 15.8 12.6 17.5 14 20.1" />
+              <path d="M14 21C17.5 21 19.8 18.8 20.5 15.8C17.7 15.8 15.4 17.5 14 20.1" />
+              <path d="M9.5 12.5C9.5 8.5 11.4 5.5 14 4C16.6 5.5 18.5 8.5 18.5 12.5C18.5 14.8 16.5 16.4 14 16.4C11.5 16.4 9.5 14.8 9.5 12.5Z" />
+            </svg>
+            <span class="orn-rule"></span>
+          </div>
+
+          <!-- Trạng thái khóa trước 23:59:00 giờ Hà Nội -->
+          <div class="timelock-locked-view">
+            <div class="timelock-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4.5" y="11" width="15" height="9.5" rx="2.2" />
+                <path d="M8.2 11V7.5a3.8 3.8 0 0 1 7.6 0V11" />
+                <circle cx="12" cy="15.7" r="1.15" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <h1 class="timelock-title">Locked until 23:59</h1>
+            <p class="timelock-sub">Final 1-minute countdown begins at 23:59:00 · Hanoi, Vietnam</p>
+
+            <div class="timelock-timer" aria-label="Time until 23:59 countdown">
+              <div class="tl-box">
+                <span class="tl-num" id="tl-hours">--</span>
+                <span class="tl-lbl">HRS</span>
+              </div>
+              <span class="tl-sep">:</span>
+              <div class="tl-box">
+                <span class="tl-num" id="tl-mins">--</span>
+                <span class="tl-lbl">MIN</span>
+              </div>
+              <span class="tl-sep">:</span>
+              <div class="tl-box">
+                <span class="tl-num" id="tl-secs">--</span>
+                <span class="tl-lbl">SEC</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Trạng thái đếm ngược 1 phút (23:59:00 -> 00:00:00 giờ Hà Nội) -->
+          <div class="timelock-countdown-view">
+            <div class="tl-ring-wrap">
+              <svg class="tl-ring-svg" viewBox="0 0 220 220" aria-hidden="true">
+                <circle class="tl-ring-outer" cx="110" cy="110" r="104" />
+                <g class="tl-ring-ticks" id="tl-ring-ticks"></g>
+                <circle class="tl-ring-bg" cx="110" cy="110" r="90" />
+                <circle class="tl-ring-progress" id="tl-ring-progress" cx="110" cy="110" r="90" />
+              </svg>
+              <div class="tl-ring-center">
+                <span class="tl-big-sec" id="tl-big-sec">60</span>
+                <span class="tl-big-lbl">SECONDS</span>
+              </div>
+            </div>
+            <p class="timelock-cd-caption">Opening for 2027 · Hanoi</p>
+          </div>
+
+          <div class="timelock-meta">
+            <span class="timelock-dot" aria-hidden="true"></span>
+            <span class="timelock-clock" id="timelock-clock">--:--:-- · 31/12/2026 (GMT+7)</span>
+          </div>
+          <p class="timelock-sync" id="timelock-sync">Syncing Hanoi time…</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- Nền pháo hoa pixel chạy xuyên suốt cả intro và bó hoa -->
   <canvas id="fireworks-canvas" class="fireworks-canvas" aria-hidden="true"></canvas>
 
@@ -42,25 +160,109 @@
   </div>
   <div class="status-toast" id="status-toast" aria-live="polite"></div>
 
-  <!-- Màn hình Intro chúc mừng năm mới (dựng hoàn toàn bằng hạt pixel/diamond-art) -->
+  <!-- Màn hình Intro dạng lá thư giấy chúc mừng năm mới nổi trên nền pháo hoa -->
   <section class="intro-overlay" id="intro-overlay" role="dialog" aria-modal="true" aria-labelledby="intro-title">
     <canvas id="intro-canvas" class="intro-canvas" aria-hidden="true"></canvas>
 
-    <!-- Nội dung văn bản gốc (được js/intro-pixel.js đọc để dựng pixel & hỗ trợ trình đọc màn hình) -->
-    <div class="sr-only">
-      <p id="intro-kicker">fyltwjns.dev · 2027</p>
-      <h1 id="intro-title">Happy New Year, tôm!</h1>
-      <p id="intro-wish">
-        Wishing you a 2027 filled with good health, peace, and endless joy.
-        May every dream and plan ahead bloom gently into something wonderful!
-      </p>
-      <p id="intro-subhint">tap anywhere for fireworks · click or press Enter</p>
-    </div>
+    <div class="letter-stage">
+      <div class="letter-wrap">
+        <article class="letter-sheet paper-surface">
+          <div class="paper-stack-back" aria-hidden="true"></div>
+          <!-- Viền khung giấy mảnh, hoa văn góc & nếp gấp ngang tinh tế -->
+          <div class="paper-frame" aria-hidden="true"></div>
+          <div class="letter-fold" aria-hidden="true"></div>
+          <!-- Hoa văn góc cổ điển siêu mảnh -->
+          <svg class="paper-corner corner-tl" viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 34V10C2 5.6 5.6 2 10 2H34" />
+            <path d="M7 26V11C7 8.8 8.8 7 11 7H26" opacity="0.6" />
+            <path d="M7 14C11.5 14 14 11.5 14 7" opacity="0.8" />
+            <circle cx="11.5" cy="11.5" r="1.15" fill="currentColor" stroke="none" opacity="0.75" />
+          </svg>
+          <svg class="paper-corner corner-tr" viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 34V10C2 5.6 5.6 2 10 2H34" />
+            <path d="M7 26V11C7 8.8 8.8 7 11 7H26" opacity="0.6" />
+            <path d="M7 14C11.5 14 14 11.5 14 7" opacity="0.8" />
+            <circle cx="11.5" cy="11.5" r="1.15" fill="currentColor" stroke="none" opacity="0.75" />
+          </svg>
+          <svg class="paper-corner corner-bl" viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 34V10C2 5.6 5.6 2 10 2H34" />
+            <path d="M7 26V11C7 8.8 8.8 7 11 7H26" opacity="0.6" />
+            <path d="M7 14C11.5 14 14 11.5 14 7" opacity="0.8" />
+            <circle cx="11.5" cy="11.5" r="1.15" fill="currentColor" stroke="none" opacity="0.75" />
+          </svg>
+          <svg class="paper-corner corner-br" viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 34V10C2 5.6 5.6 2 10 2H34" />
+            <path d="M7 26V11C7 8.8 8.8 7 11 7H26" opacity="0.6" />
+            <path d="M7 14C11.5 14 14 11.5 14 7" opacity="0.8" />
+            <circle cx="11.5" cy="11.5" r="1.15" fill="currentColor" stroke="none" opacity="0.75" />
+          </svg>
+          <!-- Hình chìm hoa tulip siêu mờ in trong thớ giấy -->
+          <svg class="paper-watermark" viewBox="0 0 140 180" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M70 166C69 136 69.5 112 70 84" />
+            <path d="M70 146C44 144 26 126 18 98C42 102 60 116 70 138" />
+            <path d="M70 142C96 138 114 120 122 92C98 98 80 112 70 134" />
+            <path d="M44 64C44 38 56 18 70 10C84 18 96 38 96 64C96 80 84 91 70 91C56 91 44 80 44 64Z" />
+            <path d="M70 91C53 86 38 72 32 50C29 40 32 28 38 20C50 28 57 42 60 56" />
+            <path d="M70 91C87 86 102 72 108 50C111 40 108 28 102 20C90 28 83 42 80 56" />
+          </svg>
 
-    <!-- Vùng bấm thật trong suốt khớp chính xác lên nút pixel -->
-    <button type="button" class="intro-btn-hitbox" id="btn-enter" aria-label="Open bouquet">
-      <span class="sr-only" id="btn-enter-label">Open bouquet</span>
-    </button>
+          <!-- Đầu thư -->
+          <header class="letter-head">
+            <div class="letter-brand">
+              <span class="letter-kicker" id="intro-kicker">fyltwjns · 2027</span>
+              <span class="letter-date">New Year Letter</span>
+            </div>
+          </header>
+
+          <!-- Hoa văn tulip mảnh ngăn cách tiêu đề -->
+          <div class="letter-ornament" aria-hidden="true">
+            <span class="orn-rule"></span>
+            <svg class="orn-tulip" viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 24V13" />
+              <path d="M14 21C10.5 21 8.2 18.8 7.5 15.8C10.3 15.8 12.6 17.5 14 20.1" />
+              <path d="M14 21C17.5 21 19.8 18.8 20.5 15.8C17.7 15.8 15.4 17.5 14 20.1" />
+              <path d="M9.5 12.5C9.5 8.5 11.4 5.5 14 4C16.6 5.5 18.5 8.5 18.5 12.5C18.5 14.8 16.5 16.4 14 16.4C11.5 16.4 9.5 14.8 9.5 12.5Z" />
+              <path d="M14 16.4C11.8 15.6 9.8 13.6 8.8 10.6C8.4 9.2 8.7 7.6 9.5 6.4C11.1 7.6 12.1 9.5 12.5 11.5" />
+              <path d="M14 16.4C16.2 15.6 18.2 13.6 19.2 10.6C19.6 9.2 19.3 7.6 18.5 6.4C16.9 7.6 15.9 9.5 15.5 11.5" />
+            </svg>
+            <span class="orn-rule"></span>
+          </div>
+
+          <h1 class="letter-title" id="intro-title">Happy New Year, tôm!</h1>
+          <p class="letter-salutation">Dear tôm,</p>
+
+          <!-- Phần lời chúc dài gấp đôi chia 2 đoạn ấm áp trên giấy kẻ dòng mờ -->
+          <div class="letter-body" id="intro-wish">
+            <p>
+              Wishing you a 2027 filled with good health, gentle peace, and endless joy in every single day.
+              May every dream you hold close and every plan ahead bloom softly into something truly wonderful.
+            </p>
+            <p>
+              Thank you for bringing so much warmth and quiet light into the year that just passed.
+              Wherever the new year leads you, I hope your mornings feel calm, your heart stays light,
+              and every small moment leaves you with a smile worth keeping.
+            </p>
+          </div>
+
+          <!-- Chân thư: lời kết & chữ ký -->
+          <footer class="letter-footer">
+            <div class="letter-sign">
+              <span class="sign-closing">With all my warmest wishes,</span>
+              <span class="sign-name">fyltwjns</span>
+            </div>
+          </footer>
+
+          <div class="letter-actions">
+            <button type="button" class="letter-btn" id="btn-enter" aria-label="Open bouquet">
+              <span id="btn-enter-label">Open bouquet</span>
+              <span class="letter-btn-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </article>
+
+        <p class="letter-subhint" id="intro-subhint">tap the night sky for fireworks · click or press Enter</p>
+      </div>
+    </div>
   </section>
 
   <main class="stage">
@@ -130,6 +332,7 @@
   <script defer src="js/music.js"></script>
   <script defer src="js/fireworks.js"></script>
   <script defer src="js/intro-pixel.js"></script>
+  <script defer src="js/timelock.js"></script>
   <script defer src="js/main.js"></script>
 </body>
 </html>

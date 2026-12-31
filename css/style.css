@@ -415,7 +415,8 @@ html, body {
 }
 
 .intro-canvas {
-  position: relative;
+  position: absolute;
+  inset: 0;
   z-index: 1;
   display: block;
   width: 100%;
@@ -423,17 +424,457 @@ html, body {
   pointer-events: none;
 }
 
-.intro-btn-hitbox {
+/* --- Chất liệu giấy thư cotton thủ công cao cấp (dùng chung cho Thư & Màn hình Khóa) --- */
+.paper-surface {
+  position: relative;
+  border-radius: 4px;
+  color: #3a2620;
+  background:
+    radial-gradient(ellipse at 16% 10%, rgba(255, 253, 248, 0.92) 0%, rgba(255, 253, 248, 0) 54%),
+    radial-gradient(ellipse at 86% 90%, rgba(202, 168, 128, 0.30) 0%, rgba(202, 168, 128, 0) 58%),
+    radial-gradient(ellipse at 50% 50%, rgba(255, 250, 241, 0) 54%, rgba(164, 124, 84, 0.16) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(156, 120, 86, 0.018) 0px,
+      rgba(156, 120, 86, 0.018) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(156, 120, 86, 0.014) 0px,
+      rgba(156, 120, 86, 0.014) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    linear-gradient(166deg, #fdf8ee 0%, #f7eedc 46%, #efe0c5 100%);
+  border: 1px solid rgba(158, 122, 86, 0.48);
+  box-shadow:
+    0 34px 86px rgba(0, 0, 0, 0.78),
+    0 12px 30px rgba(0, 0, 0, 0.48),
+    0 0 72px rgba(242, 146, 166, 0.13),
+    inset 0 0 54px rgba(170, 128, 86, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(146, 108, 72, 0.25);
+}
+
+/* Tờ giấy lót giữa nghiêng nhẹ tạo độ dày xấp thư */
+.paper-surface::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  border-radius: 4px;
+  background: linear-gradient(158deg, #efe0c6 0%, #dfcaa6 100%);
+  border: 1px solid rgba(144, 108, 74, 0.36);
+  transform: rotate(-1.45deg) translate(-3px, 4px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+  pointer-events: none;
+}
+
+/* Vân sợi giấy tự nhiên (SVG fractalNoise nội tuyến, chạy hoàn toàn offline) */
+.paper-surface::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: 0.27;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0.18'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+
+/* Tờ giấy kraft đáy thứ 3 lệch nhẹ ngược chiều cho cảm giác xấp giấy thật */
+.paper-stack-back {
+  position: absolute;
+  inset: 4px;
+  z-index: -2;
+  border-radius: 4px;
+  background: linear-gradient(164deg, #d7bc97 0%, #c1a079 100%);
+  border: 1px solid rgba(122, 86, 56, 0.34);
+  transform: rotate(1.75deg) translate(4px, 7px);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.56);
+  pointer-events: none;
+}
+
+/* Khung viền kép màu đồng-hồng cổ điển bên trong mép giấy */
+.paper-frame {
+  position: absolute;
+  inset: 11px;
+  border: 1px solid rgba(148, 106, 76, 0.28);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.paper-frame::after {
+  content: '';
+  position: absolute;
+  inset: 3.5px;
+  border: 1px solid rgba(148, 106, 76, 0.13);
+  pointer-events: none;
+}
+
+/* 4 hoa văn góc cổ điển siêu mảnh */
+.paper-corner {
   position: absolute;
   z-index: 2;
-  background: transparent;
-  border: 0;
+  color: rgba(148, 72, 88, 0.44);
+  pointer-events: none;
+}
+
+.corner-tl { top: 15px; left: 15px; }
+.corner-tr { top: 15px; right: 15px; transform: scaleX(-1); }
+.corner-bl { bottom: 15px; left: 15px; transform: scaleY(-1); }
+.corner-br { bottom: 15px; right: 15px; transform: scale(-1, -1); }
+
+/* Hình chìm hoa tulip in mờ trong thớ giấy */
+.paper-watermark {
+  position: absolute;
+  right: 22px;
+  bottom: 24px;
+  width: 146px;
+  height: auto;
+  color: rgba(124, 52, 68, 0.055);
+  transform: rotate(-7deg);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* --- Lá thư giấy chúc mừng năm mới --- */
+.letter-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(22px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.letter-wrap {
+  width: 100%;
+  max-width: 564px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(28px) scale(0.965) rotate(-0.5deg);
+  transition:
+    opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.92s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-overlay.is-entered .letter-wrap {
+  opacity: 1;
+  transform: translateY(0) scale(1) rotate(0deg);
+}
+
+.intro-overlay.is-exiting .letter-wrap {
+  opacity: 0;
+  transform: translateY(-30px) scale(0.95) rotate(0.7deg);
+  transition:
+    opacity 0.56s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.62s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.letter-sheet {
+  width: 100%;
+  padding: 38px 44px 34px;
+  user-select: text;
+}
+
+/* Nếp gấp ngang nhẹ giữa tờ thư như vừa mở ra từ phong bì */
+.letter-fold {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 49%;
+  height: 20px;
+  transform: translateY(-50%);
+  background: linear-gradient(
+    to bottom,
+    rgba(118, 82, 52, 0) 0%,
+    rgba(118, 82, 52, 0.068) 45%,
+    rgba(255, 253, 247, 0.42) 52%,
+    rgba(255, 253, 247, 0) 100%
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+
+.letter-head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.letter-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.letter-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.20em;
+  text-transform: uppercase;
+  color: #8c5a4c;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.letter-date {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  font-style: italic;
+  color: #9a6d5c;
+}
+
+.letter-ornament {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 2px 0 14px;
+  color: #ad445c;
+}
+
+.orn-rule {
+  flex: 1 1 auto;
+  max-width: 132px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(164, 112, 86, 0), rgba(164, 112, 86, 0.46), rgba(164, 112, 86, 0));
+}
+
+.orn-tulip {
+  flex: 0 0 auto;
+  opacity: 0.88;
+}
+
+.letter-title {
+  position: relative;
+  z-index: 2;
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: clamp(29px, 5.2vw, 41px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-align: center;
+  color: #701a32;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+  margin-bottom: 18px;
+}
+
+.letter-salutation {
+  position: relative;
+  z-index: 2;
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 20.5px;
+  font-weight: 600;
+  font-style: italic;
+  color: #5a2b2c;
+  margin-bottom: 10px;
+}
+
+/* Nội dung thư trên nền đường kẻ dòng siêu mảnh kiểu giấy viết thư */
+.letter-body {
+  position: relative;
+  z-index: 2;
+  font-family: 'Lora', Georgia, 'Times New Roman', serif;
+  font-size: clamp(13.8px, 2.05vw, 15.2px);
+  line-height: 1.9;
+  color: #3f2a24;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(1.9em - 1px),
+    rgba(154, 120, 88, 0.17) calc(1.9em - 1px),
+    rgba(154, 120, 88, 0.17) 1.9em
+  );
+  background-position: 0 0.20em;
+  padding-bottom: 4px;
+}
+
+.letter-body p {
+  text-indent: 1.35em;
+}
+
+.letter-body p + p {
+  margin-top: 0.95em;
+}
+
+.letter-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  margin-top: 22px;
+  padding-top: 6px;
+}
+
+.letter-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  gap: 3px;
+}
+
+.sign-closing {
+  font-family: 'Lora', Georgia, 'Times New Roman', serif;
+  font-size: 13px;
+  font-style: italic;
+  color: #7b5549;
+}
+
+.sign-name {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 26px;
+  font-weight: 600;
+  font-style: italic;
+  line-height: 1.1;
+  color: #701a32;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.letter-actions {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.letter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 30px;
   border-radius: 999px;
+  border: 1px solid rgba(120, 26, 52, 0.56);
+  background: linear-gradient(180deg, #b63957 0%, #861d3a 100%);
+  color: #fff6f7;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
   cursor: pointer;
-  padding: 0;
-  margin: 0;
+  box-shadow:
+    0 9px 24px rgba(108, 18, 44, 0.34),
+    inset 0 1px 0 rgba(255, 228, 232, 0.42),
+    inset 0 0 0 2px rgba(244, 206, 168, 0.14);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
   outline: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+.letter-btn:hover,
+.letter-btn:focus-visible {
+  transform: translateY(-2px);
+  filter: brightness(1.07);
+  box-shadow:
+    0 12px 28px rgba(108, 18, 44, 0.46),
+    0 0 0 3px rgba(212, 82, 110, 0.24),
+    inset 0 1px 0 rgba(255, 234, 238, 0.52);
+}
+
+.letter-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.letter-btn-arrow {
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+
+.letter-btn:hover .letter-btn-arrow,
+.letter-btn:focus-visible .letter-btn-arrow {
+  transform: translateX(4px);
+}
+
+.letter-subhint {
+  margin-top: 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgba(242, 228, 232, 0.54);
+  text-align: center;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (max-width: 580px) {
+  .letter-stage {
+    padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
+  }
+
+  .letter-sheet {
+    padding: 28px 24px 24px;
+  }
+
+  .paper-frame {
+    inset: 8px;
+  }
+
+  .paper-corner {
+    width: 28px;
+    height: 28px;
+  }
+
+  .corner-tl { top: 12px; left: 12px; }
+  .corner-tr { top: 12px; right: 12px; }
+  .corner-bl { bottom: 12px; left: 12px; }
+  .corner-br { bottom: 12px; right: 12px; }
+
+  .paper-watermark {
+    width: 112px;
+    right: 14px;
+    bottom: 16px;
+  }
+
+  .letter-title {
+    margin-bottom: 14px;
+  }
+
+  .letter-salutation {
+    font-size: 18px;
+  }
+
+  .letter-body {
+    font-size: 13.5px;
+    line-height: 1.78;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(1.78em - 1px),
+      rgba(154, 120, 88, 0.16) calc(1.78em - 1px),
+      rgba(154, 120, 88, 0.16) 1.78em
+    );
+  }
+
+  .sign-name {
+    font-size: 22px;
+  }
+
+  .letter-actions {
+    margin-top: 20px;
+  }
 }
 
 /* --- Ẩn khung code & thanh điều khiển hoa khi đang ở màn hình Intro --- */
@@ -506,4 +947,402 @@ body.is-intro-active .canvas-wrap {
   opacity: 0.68;
   border-color: rgba(246, 198, 128, 0.42);
   color: #ffe2b0;
+}
+
+
+/* --- Màn hình khóa thời gian dạng thiệp giấy niêm phong (giờ Hà Nội thực tế: 23:59 -> đếm ngược 1 phút -> 00:00) --- */
+body.is-time-locked .audio-dock,
+body.is-time-locked .intro-overlay,
+body.is-time-locked .stage,
+body.is-time-locked .fireworks-canvas {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.timelock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background:
+    radial-gradient(circle at 50% 44%, rgba(68, 22, 34, 0.42) 0%, rgba(16, 7, 10, 0.90) 52%, #040203 100%);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.78s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.78s ease;
+  user-select: none;
+  overflow: hidden;
+}
+
+.timelock-overlay.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.timelock-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.timelock-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(22px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+}
+
+.timelock-card {
+  width: 100%;
+  max-width: 472px;
+  padding: 36px 36px 30px;
+  text-align: center;
+  transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease;
+}
+
+.timelock-overlay.is-opening .timelock-card {
+  transform: translateY(-22px) scale(1.03);
+  opacity: 0;
+}
+
+/* Nếp gấp nắp phong bì chữ V dịu nhẹ phía trên tờ giấy khóa */
+.timelock-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 122px;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 4px 4px 0 0;
+}
+
+.timelock-flap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(232, 206, 174, 0.34) 0%, rgba(232, 206, 174, 0.04) 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 92%);
+}
+
+.timelock-flap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(154deg, transparent 49.4%, rgba(154, 114, 78, 0.22) 49.8%, rgba(255, 252, 245, 0.55) 50.4%, transparent 51%),
+    linear-gradient(206deg, transparent 49.4%, rgba(154, 114, 78, 0.22) 49.8%, rgba(255, 252, 245, 0.55) 50.4%, transparent 51%);
+  opacity: 0.72;
+}
+
+.timelock-content {
+  position: relative;
+  z-index: 3;
+}
+
+.timelock-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 10px;
+}
+
+.timelock-kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #8c5a4c;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.timelock-subtitle-tag {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 13.5px;
+  font-style: italic;
+  color: #9a6d5c;
+}
+
+.timelock-ornament {
+  margin: 2px 0 18px;
+}
+
+.timelock-icon {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #7d223b;
+  border: 1px solid rgba(156, 76, 92, 0.36);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 250, 242, 0.92), rgba(238, 218, 192, 0.55));
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.85),
+    inset 0 0 0 3px rgba(253, 248, 238, 0.72),
+    inset 0 0 0 4px rgba(156, 76, 92, 0.16),
+    0 4px 14px rgba(110, 68, 44, 0.12);
+}
+
+.timelock-title {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: clamp(27px, 5.2vw, 35px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: #701a32;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+  margin-bottom: 8px;
+}
+
+.timelock-sub {
+  font-family: 'Lora', Georgia, 'Times New Roman', serif;
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.58;
+  color: #6f4c42;
+  margin-bottom: 22px;
+}
+
+.timelock-timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.tl-box {
+  min-width: 78px;
+  padding: 12px 10px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(158, 118, 86, 0.36);
+  background: linear-gradient(180deg, rgba(255, 252, 246, 0.76) 0%, rgba(240, 224, 198, 0.52) 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(138, 98, 64, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.72);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tl-num {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1;
+  color: #6d1a31;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.tl-lbl {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: #936455;
+}
+
+.tl-sep {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 26px;
+  font-weight: 600;
+  color: rgba(142, 74, 88, 0.58);
+  margin-top: -14px;
+}
+
+.timelock-countdown-view {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.timelock-overlay.is-countdown .timelock-locked-view {
+  display: none;
+}
+
+.timelock-overlay.is-countdown .timelock-countdown-view {
+  display: flex;
+}
+
+.tl-ring-wrap {
+  position: relative;
+  width: 222px;
+  height: 222px;
+  margin: 2px auto 14px;
+}
+
+.tl-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.tl-ring-outer {
+  fill: rgba(255, 252, 246, 0.44);
+  stroke: rgba(154, 114, 82, 0.28);
+  stroke-width: 1;
+}
+
+.tl-tick-minor {
+  stroke: rgba(148, 106, 78, 0.30);
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.tl-tick-major {
+  stroke: rgba(138, 54, 72, 0.58);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.tl-ring-bg {
+  fill: none;
+  stroke: rgba(154, 114, 82, 0.18);
+  stroke-width: 4.5;
+}
+
+.tl-ring-progress {
+  fill: none;
+  stroke: #a62c4b;
+  stroke-width: 4.8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(166, 44, 75, 0.32));
+  transition: stroke 0.25s ease;
+}
+
+.timelock-overlay.is-final-ten .tl-ring-progress {
+  stroke: #c47e26;
+  filter: drop-shadow(0 0 10px rgba(196, 126, 38, 0.48));
+}
+
+.tl-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.tl-big-sec {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 74px;
+  font-weight: 700;
+  line-height: 0.94;
+  letter-spacing: -0.02em;
+  color: #701a32;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.80);
+}
+
+.timelock-overlay.is-final-ten .tl-big-sec {
+  color: #9e4814;
+  text-shadow: 0 0 18px rgba(212, 142, 46, 0.34), 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.tl-big-sec.is-pop {
+  animation: tlPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tlPop {
+  0% { transform: scale(1.16); opacity: 0.70; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.tl-big-lbl {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.24em;
+  color: #8f6052;
+}
+
+.timelock-cd-caption {
+  font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: 19px;
+  font-weight: 600;
+  font-style: italic;
+  color: #6d2837;
+}
+
+.timelock-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(154, 114, 82, 0.30);
+  background: rgba(255, 252, 246, 0.56);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #5b3b32;
+  font-variant-numeric: tabular-nums;
+}
+
+.timelock-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #b03252;
+  box-shadow: 0 0 6px rgba(176, 50, 82, 0.55);
+  animation: tlPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes tlPulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+.timelock-sync {
+  margin-top: 9px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: rgba(122, 86, 72, 0.62);
+}
+
+.timelock-sync.is-synced {
+  color: #4f7348;
+}
+
+@media (max-width: 480px) {
+  .timelock-card {
+    padding: 28px 20px 24px;
+  }
+  .tl-box {
+    min-width: 68px;
+    padding: 10px 8px 8px;
+  }
+  .tl-num {
+    font-size: 30px;
+  }
+  .tl-ring-wrap {
+    width: 194px;
+    height: 194px;
+  }
+  .tl-big-sec {
+    font-size: 62px;
+  }
+  .timelock-meta {
+    font-size: 10px;
+    padding: 5px 11px;
+  }
 }
