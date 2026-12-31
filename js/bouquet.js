@@ -1,0 +1,1190 @@
+(function () {
+  'use strict';
+
+  const NS = (window.TulipArt = window.TulipArt || {});
+  const M = NS.Math;
+
+  // Các mức mật độ pixel (HD / UHD / MAX gấp 5 lần bản v2; thêm LITE dự phòng cho máy yếu)
+  const QUALITY_PRESETS = {
+    lite: { label: 'LITE', density: 1.245, fwScale: 0.38 },
+    hd:   { label: 'HD',   density: 2.151, fwScale: 0.68 },
+    uhd:  { label: 'UHD',  density: 2.784, fwScale: 1.00 },
+    max:  { label: 'MAX',  density: 3.542, fwScale: 1.20 }
+  };
+
+  // Định dạng đỉnh nén 36 byte/hạt (nhẹ hơn 2,44 lần so với 88 byte Float32)
+  // Layout:
+  //   0..5   : posClosed  (3 x Int16, norm * 3.2)
+  //   6..11  : posOpen    (3 x Int16, norm * 3.2)
+  //   12..17 : posStart   (3 x Int16, norm * 3.8)
+  //   18..21 : delaySize  (2 x Int16: delay * 4.0, size * 0.16)
+  //   22..23 : seedGloss  (2 x Uint8: seed, gloss)
+  //   24..26 : normClosed (3 x Int8, norm) + byte 27 pad
+  //   28..30 : normOpen   (3 x Int8, norm) + byte 31 pad
+  //   32..34 : color      (3 x Uint8 RGB)  + byte 35 pad
+  const STRIDE_BYTES = 36;
+  const POS_SCALE = 3.2;
+  const START_SCALE = 3.8;
+  const DELAY_SCALE = 4.0;
+  const SIZE_SCALE = 0.16;
+
+  const INV_POS = 32767 / POS_SCALE;
+  const INV_START = 32767 / START_SCALE;
+  const INV_DELAY = 32767 / DELAY_SCALE;
+  const INV_SIZE = 32767 / SIZE_SCALE;
+
+  // Bảng màu tulip hồng san hô siêu chi tiết
+  const PALETTE = {
+    PETAL_BASE:  [248 / 255, 224 / 255, 208 / 255],
+    PETAL_RIM:   [255 / 255, 244 / 255, 240 / 255],
+    PETAL_PALE:  [255 / 255, 212 / 255, 216 / 255],
+    PETAL_CORAL: [244 / 255, 130 / 255, 148 / 255],
+    PETAL_PINK:  [224 / 255, 72 / 255, 102 / 255],
+    PETAL_DEEP:  [120 / 255, 16 / 255, 42 / 255],
+    PETAL_CORE:  [72 / 255, 8 / 255, 26 / 255],
+
+    ANTHER_DARK: [66 / 255, 24 / 255, 36 / 255],
+    ANTHER_GOLD: [246 / 255, 208 / 255, 96 / 255],
+    PISTIL_BASE: [162 / 255, 198 / 255, 102 / 255],
+    PISTIL_TIP:  [222 / 255, 240 / 255, 154 / 255],
+
+    STEM_DARK:   [34 / 255, 52 / 255, 26 / 255],
+    STEM_MID:    [66 / 255, 96 / 255, 46 / 255],
+
+    LEAF_DARK:   [28 / 255, 48 / 255, 22 / 255],
+    LEAF_MID:    [62 / 255, 98 / 255, 45 / 255],
+    LEAF_LIGHT:  [120 / 255, 158 / 255, 84 / 255],
+    LEAF_EDGE:   [154 / 255, 188 / 255, 118 / 255],
+
+    PAPER_SHADOW:[74 / 255, 52 / 255, 36 / 255],
+    PAPER_DARK:  [110 / 255, 80 / 255, 54 / 255],
+    PAPER_MID:   [166 / 255, 126 / 255, 88 / 255],
+    PAPER_LIGHT: [214 / 255, 178 / 255, 138 / 255],
+    PAPER_CREAM: [240 / 255, 218 / 255, 186 / 255],
+    TISSUE_CREAM:[248 / 255, 236 / 255, 222 / 255],
+
+    RIBBON_DARK: [116 / 255, 50 / 255, 64 / 255],
+    RIBBON_MID:  [198 / 255, 108 / 255, 124 / 255],
+    RIBBON_LIGHT:[244 / 255, 176 / 255, 188 / 255],
+    RIBBON_EDGE: [255 / 255, 228 / 255, 234 / 255]
+  };
+
+  const TULIP_KNOTS = [0.0, 0.14, 0.42, 0.75, 1.0];
+  const TULIP_CLOSED = [0.04, 0.25, 0.35, 0.27, 0.08];
+  const TULIP_OPEN_DELTA = [0.04, 0.29, 0.43, 0.41, 0.35];
+
+  function seg(base, density, minVal) {
+    return Math.max(minVal, Math.round(base * density));
+  }
+
+  function packI16(v) {
+    return v > 32767 ? 32767 : v < -32767 ? -32767 : (v | 0);
+  }
+
+  function packI8(v) {
+    const x = v * 127;
+    return x > 127 ? 127 : x < -127 ? -127 : (x | 0);
+  }
+
+  function packU8(v) {
+    const x = v * 255;
+    return x > 255 ? 255 : x < 0 ? 0 : (x | 0);
+  }
+
+  class PackedBeadBuilder {
+    constructor(initialCapacity) {
+      this.cap = initialCapacity;
+      this.count = 0;
+      this.buffer = new ArrayBuffer(initialCapacity * STRIDE_BYTES);
+      this.i16 = new Int16Array(this.buffer);
+      this.i8 = new Int8Array(this.buffer);
+      this.u8 = new Uint8Array(this.buffer);
+    }
+
+    _grow() {
+      const nextCap = Math.floor(this.cap * 1.28) + 4096;
+      const nextBuf = new ArrayBuffer(nextCap * STRIDE_BYTES);
+      new Uint8Array(nextBuf).set(this.u8);
+      this.cap = nextCap;
+      this.buffer = nextBuf;
+      this.i16 = new Int16Array(nextBuf);
+      this.i8 = new Int8Array(nextBuf);
+      this.u8 = new Uint8Array(nextBuf);
+    }
+
+    push(pcx, pcy, pcz, pox, poy, poz, psx, psy, psz, ncx, ncy, ncz, nox, noy, noz, r, g, b, size, delay, gloss, seed) {
+      if (this.count >= this.cap) this._grow();
+      const idx = this.count++;
+      const o16 = idx * 18;
+      const o8 = idx * 36;
+      const i16 = this.i16;
+      const i8 = this.i8;
+      const u8 = this.u8;
+
+      i16[o16]     = packI16(pcx * INV_POS);
+      i16[o16 + 1] = packI16(pcy * INV_POS);
+      i16[o16 + 2] = packI16(pcz * INV_POS);
+
+      i16[o16 + 3] = packI16(pox * INV_POS);
+      i16[o16 + 4] = packI16(poy * INV_POS);
+      i16[o16 + 5] = packI16(poz * INV_POS);
+
+      i16[o16 + 6] = packI16(psx * INV_START);
+      i16[o16 + 7] = packI16(psy * INV_START);
+      i16[o16 + 8] = packI16(psz * INV_START);
+
+      i16[o16 + 9]  = packI16(delay * INV_DELAY);
+      i16[o16 + 10] = packI16(size * INV_SIZE);
+
+      u8[o8 + 22] = packU8(seed);
+      u8[o8 + 23] = packU8(gloss);
+
+      i8[o8 + 24] = packI8(ncx);
+      i8[o8 + 25] = packI8(ncy);
+      i8[o8 + 26] = packI8(ncz);
+
+      i8[o8 + 28] = packI8(nox);
+      i8[o8 + 29] = packI8(noy);
+      i8[o8 + 30] = packI8(noz);
+
+      u8[o8 + 32] = packU8(r);
+      u8[o8 + 33] = packU8(g);
+      u8[o8 + 34] = packU8(b);
+    }
+
+    toTightUint8View() {
+      return new Uint8Array(this.buffer, 0, this.count * STRIDE_BYTES);
+    }
+  }
+
+  // Thêm một ống cong (thân hoa, cuống nhị, nhụy hoa)
+  function addTube(builder, rng, pts, rStart, rEnd, radialSegs, colA, colB, opts) {
+    const steps = pts.length;
+    const size = opts.size || 0.01;
+    const gloss = opts.gloss || 0.18;
+    const delayBase = opts.delayBase || 0.4;
+    const delaySpan = opts.delaySpan || 0.9;
+    const bulgeTip = opts.bulgeTip || 0;
+    const speckleCol = opts.speckleCol || null;
+
+    for (let i = 0; i < steps; i++) {
+      const t = steps > 1 ? i / (steps - 1) : 0;
+      const p = pts[i];
+      const pPrev = pts[Math.max(0, i - 1)];
+      const pNext = pts[Math.min(steps - 1, i + 1)];
+      const tangent = M.vNorm(M.vSub(pNext, pPrev));
+      const frame = M.flowerFrame(tangent, 0);
+      const bulge = bulgeTip > 0 ? Math.sin(M.clamp((t - 0.50) / 0.50, 0, 1) * Math.PI) * bulgeTip : 0;
+      const rad = M.lerp(rStart, rEnd, t) + bulge;
+
+      const cr0 = colA[0] + (colB[0] - colA[0]) * t;
+      const cg0 = colA[1] + (colB[1] - colA[1]) * t;
+      const cb0 = colA[2] + (colB[2] - colA[2]) * t;
+
+      for (let j = 0; j < radialSegs; j++) {
+        const ang = (M.TAU * j) / radialSegs + (i % 2) * (Math.PI / radialSegs);
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        const nx = frame.right[0] * ca + frame.fwd[0] * sa;
+        const ny = frame.right[1] * ca + frame.fwd[1] * sa;
+        const nz = frame.right[2] * ca + frame.fwd[2] * sa;
+        const px = p[0] + nx * rad;
+        const py = p[1] + ny * rad;
+        const pz = p[2] + nz * rad;
+
+        const shade = 0.88 + 0.22 * rng.random();
+        let r = cr0 * shade;
+        let g = cg0 * shade;
+        let b = cb0 * shade;
+
+        if (speckleCol && t > 0.56 && rng.random() > 0.52) {
+          const sp = rng.uniform(0.48, 0.96);
+          r += (speckleCol[0] - r) * sp;
+          g += (speckleCol[1] - g) * sp;
+          b += (speckleCol[2] - b) * sp;
+        }
+
+        const ja = rng.uniform(0, M.TAU);
+        const jr = rng.uniform(0.03, 0.20);
+        const delay = delayBase + t * delaySpan + rng.uniform(0, 0.14);
+
+        builder.push(
+          px, py, pz, px, py, pz,
+          px + Math.cos(ja) * jr, py - rng.uniform(0.04, 0.30), pz + Math.sin(ja) * jr,
+          nx, ny, nz, nx, ny, nz,
+          r, g, b,
+          size, delay, gloss, rng.random()
+        );
+      }
+    }
+  }
+
+  // Thêm 1 bông hoa tulip siêu chi tiết (gân cánh 3 tầng, mép gợn sóng vi mô, 6-10 giọt sương, nhụy 3 thùy)
+  function addTulip(builder, rng, base, axis, scale, tulipIndex, totalTulips, density, invDensity) {
+    const TULIP_HEIGHT = 0.74 * scale;
+    const TULIP_WIDTH = 0.45 * scale;
+
+    const deep = rng.uniform(0.86, 1.18);
+    const loose = rng.uniform(0.30, 0.60);
+    const tintShift = rng.uniform(-0.055, 0.065);
+    const frame = M.flowerFrame(axis, rng.uniform(0, M.TAU));
+
+    const fx0 = frame.right[0], fx1 = frame.right[1], fx2 = frame.right[2];
+    const fy0 = frame.up[0],    fy1 = frame.up[1],    fy2 = frame.up[2];
+    const fz0 = frame.fwd[0],   fz1 = frame.fwd[1],   fz2 = frame.fwd[2];
+    const bx = base[0], by = base[1], bz = base[2];
+
+    const opened = TULIP_CLOSED.map((c, idx) => c + loose * TULIP_OPEN_DELTA[idx]);
+
+    const nS = seg(52, density, 32);
+    const nU = seg(34, density, 22);
+    const sVals = M.linspace(0, 1, nS);
+    const uVals = M.linspace(-1, 1, nU);
+
+    const cPaleR  = M.clamp(PALETTE.PETAL_PALE[0] + tintShift * 0.25, 0, 1);
+    const cPaleG  = M.clamp(PALETTE.PETAL_PALE[1] - tintShift * 0.45, 0, 1);
+    const cPaleB  = M.clamp(PALETTE.PETAL_PALE[2] - tintShift * 0.30, 0, 1);
+
+    const cCoralR = M.clamp(PALETTE.PETAL_CORAL[0] + tintShift * 0.40, 0, 1);
+    const cCoralG = M.clamp(PALETTE.PETAL_CORAL[1] - tintShift * 0.45, 0, 1);
+    const cCoralB = M.clamp(PALETTE.PETAL_CORAL[2] - tintShift * 0.25, 0, 1);
+
+    const cPinkR  = M.clamp(PALETTE.PETAL_PINK[0] + tintShift * 0.45, 0, 1);
+    const cPinkG  = M.clamp(PALETTE.PETAL_PINK[1] - tintShift * 0.40, 0, 1);
+    const cPinkB  = M.clamp(PALETTE.PETAL_PINK[2] - tintShift * 0.18, 0, 1);
+
+    const deepScale = 0.90 + rng.uniform(0, 0.18);
+    const cDeepR = PALETTE.PETAL_DEEP[0] * deepScale;
+    const cDeepG = PALETTE.PETAL_DEEP[1] * deepScale;
+    const cDeepB = PALETTE.PETAL_DEEP[2] * deepScale;
+
+    const cRim = PALETTE.PETAL_RIM;
+    const cBase = PALETTE.PETAL_BASE;
+    const cCore = PALETTE.PETAL_CORE;
+
+    const bloomDelayBase = 1.38 + (tulipIndex / totalTulips) * 0.92;
+    const deg63 = M.degToRad(63);
+
+    const polyClosed = new Float32Array(nS);
+    const polyOpen = new Float32Array(nS);
+    const outlineArr = new Float32Array(nS);
+    const sinPiS = new Float32Array(nS);
+    for (let i = 0; i < nS; i++) {
+      const s = sVals[i];
+      const s6 = s * s * s * s * s * s;
+      polyClosed[i] = M.evalLagrange(TULIP_KNOTS, TULIP_CLOSED, s) * TULIP_WIDTH;
+      polyOpen[i] = M.evalLagrange(TULIP_KNOTS, opened, s) * TULIP_WIDTH;
+      outlineArr[i] =
+        Math.pow(Math.max(0, Math.sin(Math.PI * (0.15 + 0.82 * s))), 0.84) *
+        Math.pow(Math.max(0, 1 - s6), 0.54);
+      sinPiS[i] = Math.sin(Math.PI * s);
+    }
+
+    const gridClosed = new Float32Array(nS * nU * 3);
+    const gridOpen = new Float32Array(nS * nU * 3);
+    const cosUArr = new Float32Array(nU);
+    const expUArr = new Float32Array(nU);
+    for (let j = 0; j < nU; j++) {
+      const u = uVals[j];
+      cosUArr[j] = Math.cos(u);
+      expUArr[j] = 0.028 * Math.exp(-(u * u) / 0.19);
+    }
+
+    for (let petal = 0; petal < 6; petal++) {
+      const outer = (petal & 1) === 0;
+      const turn = rng.uniform(-0.10, 0.10);
+      const tall = rng.uniform(0.93, 1.07);
+      const lean = rng.uniform(-0.03, 0.055);
+      const wave = rng.uniform(0, M.TAU);
+      const baseAngle = (M.TAU * petal) / 6 + turn;
+      const layerMul = outer ? 1.07 : 0.90;
+      const heightMul = outer ? 1.0 : 1.045;
+
+      // Dựng 2 trạng thái lưới đóng & nở
+      for (let i = 0; i < nS; i++) {
+        const s = sVals[i];
+        const s2 = s * s;
+        const s5 = s2 * s2 * s;
+        const s6 = s5 * s;
+        const outline = outlineArr[i];
+        const sps = sinPiS[i];
+        const pC = polyClosed[i];
+        const pO = polyOpen[i];
+        const hC = TULIP_HEIGHT * tall * s * heightMul;
+        const hO = hC - 0.038 * loose * s6 * scale;
+        const rimCurl = s > 0.72 ? (s - 0.72) * (s - 0.72) * 0.115 * scale : 0;
+        const spsScale = sps * scale;
+        const leanTerm = lean * loose * s2 * spsScale;
+        const rufC = 0.18 * s5 * scale;
+        const rufO = loose * s5 * scale;
+        const curlO = outer ? rimCurl : rimCurl * 0.45;
+        const rowOff = i * nU;
+
+        for (let j = 0; j < nU; j++) {
+          const u = uVals[j];
+          const u2 = u * u;
+          const au = u < 0 ? -u : u;
+          const angle = baseAngle + deg63 * outline * u;
+          const ca = Math.cos(angle);
+          const sa = Math.sin(angle);
+
+          const widthTerm = layerMul + 0.070 * u2 * (1 - 0.35 * s);
+          const cupMid = (expUArr[j] + 0.019 * cosUArr[j]) * spsScale;
+          // Gợn sóng 3 tầng ở mép cánh trên
+          const microRuffle =
+            (0.012 * Math.sin(5 * u + wave) +
+             0.0045 * Math.sin(11 * u - wave * 1.4) +
+             0.0018 * Math.sin(23 * u + wave * 2.1)) *
+            au * (1 - u2 * 0.62);
+
+          const rC = pC * widthTerm + cupMid + microRuffle * rufC;
+          const rO = pO * widthTerm + cupMid + leanTerm + microRuffle * rufO + curlO;
+
+          const idx = (rowOff + j) * 3;
+          const lxc = rC * ca, lzc = rC * sa;
+          gridClosed[idx]     = bx + fx0 * lxc + fy0 * hC + fz0 * lzc;
+          gridClosed[idx + 1] = by + fx1 * lxc + fy1 * hC + fz1 * lzc;
+          gridClosed[idx + 2] = bz + fx2 * lxc + fy2 * hC + fz2 * lzc;
+
+          const lxo = rO * ca, lzo = rO * sa;
+          gridOpen[idx]     = bx + fx0 * lxo + fy0 * hO + fz0 * lzo;
+          gridOpen[idx + 1] = by + fx1 * lxo + fy1 * hO + fz1 * lzo;
+          gridOpen[idx + 2] = bz + fx2 * lxo + fy2 * hO + fz2 * lzo;
+        }
+      }
+
+      const normClosed = M.computeSheetNormals(gridClosed, nS, nU);
+      const normOpen = M.computeSheetNormals(gridOpen, nS, nU);
+
+      // 6–10 giọt sương đa kích cỡ trên cánh ngoài (2–3 trên cánh trong)
+      const dews = [];
+      const dewCount = outer ? 6 + ((rng.random() * 5) | 0) : 1 + ((rng.random() * 2) | 0);
+      for (let d = 0; d < dewCount; d++) {
+        dews.push(
+          rng.uniform(0.22, 0.89),
+          rng.uniform(-0.74, 0.74),
+          1.0 / rng.uniform(0.016, 0.044)
+        );
+      }
+      const dewLen = dews.length;
+
+      for (let i = 0; i < nS; i++) {
+        const s = sVals[i];
+        const sps = sinPiS[i];
+        const smTop55 = M.smoothstep(0.55, 1.0, s);
+        const smTop60 = M.smoothstep(1.0, 0.60, s);
+        const smHeartS = M.smoothstep(0.98, 0.40, s);
+        const smPaleS = M.smoothstep(0.95, 0.10, s);
+        const smBase = 0.84 * M.smoothstep(0.22, 0.02, s);
+        const smCoreAO = M.smoothstep(0.28, 0.0, s);
+        const tipRim = M.smoothstep(0.84, 1.0, s);
+        const tipGlow = M.smoothstep(0.66, 0.98, s);
+        const smMidS = M.smoothstep(0.12, 0.72, s) * deep * 0.68;
+        const smStreakS = M.smoothstep(0.35, 0.95, s);
+        const smInnerS = M.smoothstep(0.18, 0.82, s);
+
+        const beadSize = (0.0145 + 0.0092 * sps + 0.0022 * tipGlow) * scale * invDensity * 1.12;
+        const invHeartDenom = 1.0 / (0.48 - 0.22 * s);
+        const veinFreq1 = 18 * (1 - 0.20 * s);
+        const veinFreq2 = 44 * (1 - 0.18 * s);
+        const veinFreq3 = 92 * (1 - 0.15 * s);
+        const veinPhase = 0.55 * Math.sin(5 * s + wave);
+        const sin17 = 0.76 + 0.075 * Math.sin(17 * s + wave);
+        const borderAmp = 0.055 * smTop55;
+        const baseDelayRow = bloomDelayBase + (outer ? 0.14 : 0.0) + s * 0.56;
+        const spreadR = 0.24 + 0.22 * s;
+        const dropR = 0.30 + 0.22 * s;
+        const rowOff = i * nU;
+
+        for (let j = 0; j < nU; j++) {
+          const u = uVals[j];
+          const au = u < 0 ? -u : u;
+          const su = u < 0 ? -1 : 1;
+
+          const border = sin17 + borderAmp * Math.sin(31 * s + 2 * wave + su * 0.38);
+          const flame = M.smoothstep(border - 0.22, border + 0.22, au);
+          const edgeRim = M.smoothstep(0.76, 0.99, au) * (0.45 + 0.55 * smTop55);
+
+          const fMix = M.clamp((1 - flame * (0.62 + 0.38 * smTop60)) * 0.85, 0, 1);
+          let r = cPaleR + (cCoralR - cPaleR) * fMix;
+          let g = cPaleG + (cCoralG - cPaleG) * fMix;
+          let b = cPaleB + (cCoralB - cPaleB) * fMix;
+
+          const pMix = M.clamp((0.48 + 0.52 * (1 - edgeRim)) * smMidS, 0, 0.88);
+          r += (cPinkR - r) * pMix;
+          g += (cPinkG - g) * pMix;
+          b += (cPinkB - b) * pMix;
+
+          const hu = u * invHeartDenom;
+          const heart = Math.exp(-hu * hu) * smHeartS;
+          const hMix = M.clamp((0.76 * heart * deep + 0.36 * (1 - flame) * (1 - s)) * deep, 0, 0.94);
+          r += (cDeepR - r) * hMix;
+          g += (cDeepG - g) * hMix;
+          b += (cDeepB - b) * hMix;
+
+          // Hệ gân cánh 3 tầng (gân chính + gân phụ + gân tơ siêu mảnh)
+          const v1 = 0.5 + 0.5 * Math.cos(u * veinFreq1 + veinPhase);
+          const v2 = 0.5 + 0.5 * Math.cos(u * veinFreq2 - veinPhase * 1.6);
+          const v3 = 0.5 + 0.5 * Math.cos(u * veinFreq3 + veinPhase * 2.3);
+          const v1_3 = v1 * v1 * v1;
+          const veinDark = (v1_3 * 0.27 + v2 * v2 * 0.11 + v3 * 0.055) * (0.45 + 0.55 * (1 - edgeRim));
+          r += (cDeepR - r) * veinDark;
+          g += (cDeepG - g) * veinDark;
+          b += (cDeepB - b) * veinDark;
+
+          const pu = u * 14.7058;
+          const paleLine = 0.38 * Math.exp(-pu * pu) * smPaleS;
+          const streakLight = (v1_3 * v1 * 0.16 + v2 * v2 * 0.05) * smStreakS;
+          const plMix = M.clamp(paleLine + streakLight, 0, 0.56);
+          r += (cPaleR - r) * plMix;
+          g += (cPaleG - g) * plMix;
+          b += (cPaleB - b) * plMix;
+
+          // Viền mép cánh và chóp cánh sáng kem sắc nét
+          const rimMix = M.clamp(edgeRim * 0.74 + tipRim * 0.70 + tipGlow * flame * 0.26, 0, 0.90);
+          r += (cRim[0] - r) * rimMix;
+          g += (cRim[1] - g) * rimMix;
+          b += (cRim[2] - b) * rimMix;
+
+          // Gốc cánh ấm kem sáng + bóng đổ AO sâu ở đáy nụ
+          r += (cBase[0] - r) * smBase;
+          g += (cBase[1] - g) * smBase;
+          b += (cBase[2] - b) * smBase;
+
+          const coreShade = smCoreAO * (outer ? 0.32 : 0.64);
+          r += (cCore[0] - r) * coreShade;
+          g += (cCore[1] - g) * coreShade;
+          b += (cCore[2] - b) * coreShade;
+
+          if (!outer) {
+            const innerMul = 0.85 + 0.17 * M.smoothstep(0.32, 0.94, au) * smInnerS;
+            r *= innerMul; g *= innerMul; b *= innerMul;
+          }
+
+          let gloss = 0.34 + 0.14 * s;
+          for (let d = 0; d < dewLen; d += 3) {
+            const ds = (s - dews[d]) * 1.15 * dews[d + 2];
+            if (ds > 1.4 || ds < -1.4) continue;
+            const du = (u - dews[d + 1]) * 0.68 * dews[d + 2];
+            const dist2 = ds * ds + du * du;
+            if (dist2 < 1.85) {
+              if (dist2 > 0.92 && ds < 0.16) {
+                const dark = 1 - 0.36 * ((1.85 - dist2) * 1.075);
+                r *= dark; g *= dark; b *= dark;
+              } else {
+                const body = Math.exp(-dist2 * 1.9);
+                const g1 = Math.exp(-((ds - 0.28) * (ds - 0.28) + (du + 0.26) * (du + 0.26)) * 7.2);
+                const g2 = Math.exp(-((ds + 0.22) * (ds + 0.22) + (du - 0.24) * (du - 0.24)) * 12.0) * 0.45;
+                const mixW = M.clamp(0.68 * body + 0.58 * g1 + g2, 0, 0.98);
+                r += (1.0 - r) * mixW;
+                g += (0.985 - g) * mixW;
+                b += (0.995 - b) * mixW;
+                if (gloss < 0.97) gloss = 0.97;
+              }
+            }
+          }
+
+          const grain = 0.92 + 0.16 * rng.random();
+          r *= grain; g *= grain; b *= grain;
+
+          const idx = (rowOff + j) * 3;
+          const pcx = gridClosed[idx], pcy = gridClosed[idx + 1], pcz = gridClosed[idx + 2];
+          const pox = gridOpen[idx], poy = gridOpen[idx + 1], poz = gridOpen[idx + 2];
+
+          const ja = rng.random() * M.TAU;
+          const jr = 0.04 + rng.random() * spreadR;
+          const delay = baseDelayRow + au * 0.11 + rng.random() * 0.12;
+
+          builder.push(
+            pcx, pcy, pcz, pox, poy, poz,
+            pcx + Math.cos(ja) * jr, pcy - (0.05 + rng.random() * dropR), pcz + Math.sin(ja) * jr,
+            normClosed[idx], normClosed[idx + 1], normClosed[idx + 2],
+            normOpen[idx], normOpen[idx + 1], normOpen[idx + 2],
+            r, g, b,
+            beadSize, delay, gloss, rng.random()
+          );
+        }
+      }
+    }
+
+    // 6 nhị hoa (bao phấn sẫm phủ hạt phấn vàng) + 1 nhụy giữa + chóp đầu nhụy 3 thùy
+    const stSteps = seg(14, density, 9);
+    const stRadSeg = seg(8, density, 5);
+    for (let j = 0; j < 7; j++) {
+      const isPistil = j === 6;
+      const radOut = isPistil ? 0.0 : 0.068 * scale;
+      const ang = (M.TAU * j) / 6 + (isPistil ? 0 : 0.18);
+      const h = (isPistil ? 0.46 : 0.42) * TULIP_HEIGHT;
+      const pts = [];
+      for (let k = 0; k < stSteps; k++) {
+        const t = k / (stSteps - 1);
+        const flareR = radOut * (0.28 + 0.88 * Math.sin(t * Math.PI * 0.72));
+        pts.push(M.toWorld(frame, Math.cos(ang) * flareR, h * (0.08 + 0.92 * t), Math.sin(ang) * flareR, base));
+      }
+      addTube(
+        builder, rng, pts,
+        (isPistil ? 0.017 : 0.0085) * scale,
+        (isPistil ? 0.028 : 0.017) * scale,
+        stRadSeg,
+        isPistil ? PALETTE.PISTIL_BASE : PALETTE.ANTHER_DARK,
+        isPistil ? PALETTE.PISTIL_TIP : PALETTE.ANTHER_DARK,
+        {
+          size: 0.0145 * scale * invDensity,
+          gloss: isPistil ? 0.36 : 0.24,
+          delayBase: bloomDelayBase + 0.22,
+          delaySpan: 0.36,
+          bulgeTip: (isPistil ? 0.013 : 0.015) * scale,
+          speckleCol: isPistil ? null : PALETTE.ANTHER_GOLD
+        }
+      );
+    }
+    // Chóp nhụy 3 thùy mềm mại ở đỉnh
+    const lobeCount = seg(48, density * density * 0.35, 24);
+    for (let lobe = 0; lobe < 3; lobe++) {
+      const la = (M.TAU * lobe) / 3;
+      const lcx = Math.cos(la) * 0.018 * scale;
+      const lcz = Math.sin(la) * 0.018 * scale;
+      const lcy = 0.47 * TULIP_HEIGHT;
+      for (let k = 0; k < lobeCount; k++) {
+        const a = rng.random() * M.TAU;
+        const b = rng.random() * 2 - 1;
+        const sr = Math.sqrt(1 - b * b);
+        const rr = 0.014 * scale;
+        const wp = M.toWorld(frame, lcx + Math.cos(a) * sr * rr, lcy + b * rr * 0.7, lcz + Math.sin(a) * sr * rr, base);
+        const gr = 0.92 + 0.16 * rng.random();
+        builder.push(
+          wp[0], wp[1], wp[2], wp[0], wp[1], wp[2],
+          wp[0] + rng.uniform(-0.1, 0.1), wp[1] - 0.18, wp[2] + rng.uniform(-0.1, 0.1),
+          Math.cos(a) * sr, b, Math.sin(a) * sr,
+          Math.cos(a) * sr, b, Math.sin(a) * sr,
+          PALETTE.PISTIL_TIP[0] * gr, PALETTE.PISTIL_TIP[1] * gr, PALETTE.PISTIL_TIP[2] * gr,
+          0.013 * scale * invDensity, bloomDelayBase + 0.56, 0.42, rng.random()
+        );
+      }
+    }
+  }
+
+  // Thêm lá tulip uốn cong sắc nét
+  function addLeaf(builder, rng, origin, angle, tilt, length, width, arch, delayBase, density, invDensity) {
+    const nS = seg(46, density, 28);
+    const nU = seg(18, density, 11);
+    const grid = new Float32Array(nS * nU * 3);
+
+    const axis = M.vNorm([Math.cos(angle) * Math.sin(tilt), Math.cos(tilt), Math.sin(angle) * Math.sin(tilt)]);
+    const frame = M.flowerFrame(axis, angle + rng.uniform(-0.22, 0.22));
+    const twist = rng.uniform(-0.32, 0.32);
+    const outDirX = Math.cos(angle), outDirY = -0.34, outDirZ = Math.sin(angle);
+
+    for (let i = 0; i < nS; i++) {
+      const s = i / (nS - 1);
+      const wProfile = Math.sin(Math.PI * Math.pow(s, 0.72)) * width;
+      const bend = arch * s * s;
+      const rowOff = i * nU;
+
+      for (let j = 0; j < nU; j++) {
+        const u = (j / (nU - 1)) * 2 - 1;
+        const cup = 0.048 * (1 - u * u) * Math.sin(Math.PI * s);
+        const wp = M.toWorld(frame, u * wProfile, s * length, cup + u * twist * s * 0.14, origin);
+
+        const idx = (rowOff + j) * 3;
+        grid[idx]     = wp[0] + outDirX * bend;
+        grid[idx + 1] = wp[1] + outDirY * bend * 0.85;
+        grid[idx + 2] = wp[2] + outDirZ * bend;
+      }
+    }
+
+    const norms = M.computeSheetNormals(grid, nS, nU);
+    const cDark = PALETTE.LEAF_DARK, cMid = PALETTE.LEAF_MID, cLight = PALETTE.LEAF_LIGHT, cEdge = PALETTE.LEAF_EDGE;
+
+    for (let i = 0; i < nS; i++) {
+      const s = i / (nS - 1);
+      const tipMix = M.smoothstep(0.55, 1.0, s) * 0.34;
+      const beadSize = (0.017 + 0.0085 * Math.sin(Math.PI * s)) * invDensity * 1.1;
+      const mT = 0.22 + 0.78 * s;
+      const rowOff = i * nU;
+
+      for (let j = 0; j < nU; j++) {
+        const u = (j / (nU - 1)) * 2 - 1;
+        const au = u < 0 ? -u : u;
+        const mu = u * 9.0909;
+        const midrib = Math.exp(-mu * mu) * 0.36;
+        const stripe = 0.08 * (0.5 + 0.5 * Math.cos(u * 26)) + 0.04 * (0.5 + 0.5 * Math.cos(u * 62));
+        const edgeHi = M.smoothstep(0.84, 1.0, au) * 0.34;
+
+        let r = cDark[0] + (cMid[0] - cDark[0]) * mT;
+        let g = cDark[1] + (cMid[1] - cDark[1]) * mT;
+        let b = cDark[2] + (cMid[2] - cDark[2]) * mT;
+
+        const lT = M.clamp(midrib + tipMix + stripe, 0, 0.86);
+        r += (cLight[0] - r) * lT;
+        g += (cLight[1] - g) * lT;
+        b += (cLight[2] - b) * lT;
+
+        r += (cEdge[0] - r) * edgeHi;
+        g += (cEdge[1] - g) * edgeHi;
+        b += (cEdge[2] - b) * edgeHi;
+
+        const grain = 0.92 + 0.16 * rng.random();
+        const idx = (rowOff + j) * 3;
+        const x = grid[idx], y = grid[idx + 1], z = grid[idx + 2];
+        const ja = rng.random() * M.TAU;
+        const jr = 0.04 + rng.random() * 0.22;
+
+        builder.push(
+          x, y, z, x, y, z,
+          x + Math.cos(ja) * jr, y - (0.05 + rng.random() * 0.36), z + Math.sin(ja) * jr,
+          norms[idx], norms[idx + 1], norms[idx + 2],
+          norms[idx], norms[idx + 1], norms[idx + 2],
+          r * grain, g * grain, b * grain,
+          beadSize, delayBase + s * 0.74 + rng.random() * 0.14, 0.24, rng.random()
+        );
+      }
+    }
+  }
+
+  // Thêm các lớp giấy gói kraft + lớp giấy lụa kem mỏng lót bên trong
+  function addKraftWrapper(builder, rng, waistY, density, invDensity) {
+    const cSh = PALETTE.PAPER_SHADOW, cDk = PALETTE.PAPER_DARK, cMd = PALETTE.PAPER_MID;
+    const cLt = PALETTE.PAPER_LIGHT, cCr = PALETTE.PAPER_CREAM, cTis = PALETTE.TISSUE_CREAM;
+
+    // 1. Vỏ phễu chính
+    const nS = seg(112, density, 68);
+    const nT = seg(228, density, 140);
+    const grid = new Float32Array(nS * nT * 3);
+    const radCache = new Float32Array(nS * nT);
+
+    for (let i = 0; i < nS; i++) {
+      const s = i / (nS - 1);
+      const distWaist = Math.abs(s - 0.30);
+      const pleatAmp = 0.052 * M.smoothstep(0.02, 0.44, distWaist) * (0.62 + 0.38 * s);
+      const isBot = s < 0.30;
+      const u = isBot ? s / 0.30 : (s - 0.30) / 0.70;
+      const flare = isBot ? Math.pow(u, 0.78) : Math.pow(u, 0.86);
+      const rowOff = i * nT;
+
+      for (let j = 0; j < nT; j++) {
+        const theta = (M.TAU * j) / nT;
+        const ct = Math.cos(theta);
+        const front = Math.sin(theta);
+        const back = -front;
+
+        const sp = (Math.abs(ct) - 0.86) * 3.8461;
+        const sidePeak = Math.exp(-sp * sp) * 0.30;
+        const backPeak = (back > 0 ? back : 0) * 0.96;
+        const centerBackNotch = back > 0 ? -Math.pow(back, 18) * 0.08 : 0;
+        const frontDip = front > 0 ? -front * 0.44 : 0;
+        const topY = waistY + 1.20 + backPeak + sidePeak + frontDip + centerBackNotch;
+        const bottomY = waistY - 0.80 - 0.08 * Math.sin(theta * 3 + 0.5);
+
+        let y, baseR;
+        if (isBot) {
+          y = bottomY + (waistY - bottomY) * u;
+          baseR = 0.40 + (0.165 - 0.40) * flare;
+        } else {
+          y = waistY + (topY - waistY) * u;
+          const backExtra = (back > 0 ? back : 0) * 0.24 * flare;
+          const frontTight = (front > 0 ? -front : 0) * 0.06 * flare;
+          baseR = 0.165 + (1.06 + backExtra + frontTight - 0.165) * flare;
+        }
+
+        const pleat =
+          Math.sin(theta * 11 + 0.4) * 0.55 +
+          Math.sin(theta * 19 - s * 2.2) * 0.28 +
+          Math.cos(theta * 6 + 1.1) * 0.45 +
+          Math.sin(theta * 31 + s * 3.5) * 0.10 +
+          Math.cos(theta * 53 - s * 5.0) * 0.04;
+        const r = baseR + pleat * pleatAmp;
+        radCache[rowOff + j] = r;
+
+        const idx = (rowOff + j) * 3;
+        grid[idx]     = ct * r * 1.06;
+        grid[idx + 1] = y;
+        grid[idx + 2] = front * r * 0.94;
+      }
+    }
+
+    const norms = M.computeSheetNormals(grid, nS, nT);
+    for (let i = 0; i < nS; i++) {
+      const s = i / (nS - 1);
+      const edgeLight = (M.smoothstep(0.92, 1.0, s) + M.smoothstep(0.08, 0.0, s) * 0.45) * 0.42;
+      const waistCrease = M.smoothstep(0.20, 0.0, Math.abs(s - 0.30)) * 0.46;
+      const upperMix = M.smoothstep(0.42, 0.96, s) * 0.54;
+      const baseDelay = 0.24 + Math.abs(s - 0.30) * 1.52;
+      const rowOff = i * nT;
+
+      for (let j = 0; j < nT; j++) {
+        const theta = (M.TAU * j) / nT;
+        const rad = radCache[rowOff + j];
+        const pleatWave = Math.sin(theta * 11 + 0.4);
+        const pleatShade = 0.5 + 0.5 * pleatWave;
+        const pwPos = pleatWave > 0 ? pleatWave : 0;
+        const ridgeHi = pwPos * pwPos * pwPos * pwPos * 0.22;
+        // Sợi giấy kraft đan chéo (dọc + ngang vi mô)
+        const fiber =
+          0.92 +
+          0.09 * Math.sin(theta * 79 + s * 18) +
+          0.05 * Math.cos(theta * 143 - s * 29) +
+          0.04 * Math.sin(s * 240 + theta * 21);
+
+        const mT = 0.30 + 0.62 * pleatShade;
+        let r = cDk[0] + (cMd[0] - cDk[0]) * mT;
+        let g = cDk[1] + (cMd[1] - cDk[1]) * mT;
+        let b = cDk[2] + (cMd[2] - cDk[2]) * mT;
+
+        const lT = M.clamp(upperMix + ridgeHi, 0, 0.85);
+        r += (cLt[0] - r) * lT;
+        g += (cLt[1] - g) * lT;
+        b += (cLt[2] - b) * lT;
+
+        r += (cCr[0] - r) * edgeLight;
+        g += (cCr[1] - g) * edgeLight;
+        b += (cCr[2] - b) * edgeLight;
+
+        r += (cSh[0] - r) * waistCrease;
+        g += (cSh[1] - g) * waistCrease;
+        b += (cSh[2] - b) * waistCrease;
+
+        const grain = fiber * (0.93 + 0.14 * rng.random());
+        const idx = (rowOff + j) * 3;
+        const x = grid[idx], y = grid[idx + 1], z = grid[idx + 2];
+        const ja = rng.random() * M.TAU;
+        const jr = 0.04 + rng.random() * 0.30;
+        const beadSize = M.lerp(0.016, 0.033, Math.min(1, rad / 1.08)) * invDensity * 1.1;
+
+        builder.push(
+          x, y, z, x, y, z,
+          x + Math.cos(ja) * jr, y - (0.05 + rng.random() * 0.44), z + Math.sin(ja) * jr,
+          norms[idx], norms[idx + 1], norms[idx + 2],
+          norms[idx], norms[idx + 1], norms[idx + 2],
+          r * grain, g * grain, b * grain,
+          beadSize, baseDelay + rng.random() * 0.18, 0.08, rng.random()
+        );
+      }
+    }
+
+    // 2. 5 tấm giấy gấp chéo xếp tầng phía sau & hai bên
+    const sheets = [
+      { centerAng: -Math.PI * 0.50, span: 0.92, topH: 2.46, rTop: 1.15, offsetR: 0.040, tint: 1.07, skew: 0.0 },
+      { centerAng: -Math.PI * 0.24, span: 0.78, topH: 2.24, rTop: 1.22, offsetR: 0.062, tint: 0.97, skew: 0.22 },
+      { centerAng: -Math.PI * 0.76, span: 0.78, topH: 2.26, rTop: 1.22, offsetR: 0.062, tint: 1.02, skew: -0.22 },
+      { centerAng: Math.PI * 0.06,  span: 0.52, topH: 1.54, rTop: 1.14, offsetR: 0.072, tint: 0.95, skew: -0.28 },
+      { centerAng: Math.PI * 0.94,  span: 0.52, topH: 1.56, rTop: 1.14, offsetR: 0.072, tint: 0.99, skew: 0.28 }
+    ];
+
+    sheets.forEach((sh, shIdx) => {
+      const rN = seg(50, density, 30);
+      const cN = seg(54, density, 32);
+      const sg = new Float32Array(rN * cN * 3);
+      for (let i = 0; i < rN; i++) {
+        const s = i / (rN - 1);
+        const spanS = sh.span * (0.34 + 0.66 * s);
+        const rBase = M.lerp(0.19, sh.rTop, Math.pow(s, 0.85)) + sh.offsetR * s;
+        const rowOff = i * cN;
+        for (let j = 0; j < cN; j++) {
+          const u = (j / (cN - 1)) * 2 - 1;
+          const theta = sh.centerAng + u * spanS;
+          const peak = 1.0 - 0.24 * Math.abs(u - sh.skew);
+          const y = M.lerp(waistY + 0.06, waistY + sh.topH * peak, s);
+          const fold = (0.032 * Math.sin(u * Math.PI * 3) + 0.012 * Math.cos(u * Math.PI * 7)) * s;
+          const idx = (rowOff + j) * 3;
+          sg[idx]     = Math.cos(theta) * (rBase + fold) * 1.06;
+          sg[idx + 1] = y;
+          sg[idx + 2] = Math.sin(theta) * (rBase + fold) * 0.94;
+        }
+      }
+      const sn = M.computeSheetNormals(sg, rN, cN);
+      for (let i = 0; i < rN; i++) {
+        const s = i / (rN - 1);
+        const beadSize = (0.017 + 0.014 * s) * invDensity * 1.1;
+        const baseDelay = 0.52 + s * 1.05 + shIdx * 0.07;
+        const rowOff = i * cN;
+        for (let j = 0; j < cN; j++) {
+          const u = (j / (cN - 1)) * 2 - 1;
+          const rim = M.clamp(M.smoothstep(0.90, 1.0, s) + M.smoothstep(0.88, 1.0, Math.abs(u)), 0, 1) * 0.34;
+          const cu = (u - sh.skew) * 16.666;
+          const crease = Math.exp(-cu * cu) * 0.18 * s;
+          const cT = M.clamp(0.32 * s + rim + crease, 0, 0.92);
+          const r = cMd[0] + (cCr[0] - cMd[0]) * cT;
+          const g = cMd[1] + (cCr[1] - cMd[1]) * cT;
+          const b = cMd[2] + (cCr[2] - cMd[2]) * cT;
+          const grain = sh.tint * (0.93 + 0.14 * rng.random());
+          const idx = (rowOff + j) * 3;
+          const x = sg[idx], y = sg[idx + 1], z = sg[idx + 2];
+          const ja = rng.random() * M.TAU;
+          const jr = 0.04 + rng.random() * 0.28;
+          builder.push(
+            x, y, z, x, y, z,
+            x + Math.cos(ja) * jr, y - (0.05 + rng.random() * 0.40), z + Math.sin(ja) * jr,
+            sn[idx], sn[idx + 1], sn[idx + 2],
+            sn[idx], sn[idx + 1], sn[idx + 2],
+            r * grain, g * grain, b * grain,
+            beadSize, baseDelay + rng.random() * 0.14, 0.09, rng.random()
+          );
+        }
+      }
+    });
+
+    // 3. Viền giấy lụa kem mỏng gợn sóng lót bên trong (tạo chiều sâu sang trọng)
+    const tS = seg(16, density, 10);
+    const tT = seg(120, density, 72);
+    const tg = new Float32Array(tS * tT * 3);
+    for (let i = 0; i < tS; i++) {
+      const s = i / (tS - 1);
+      const rowOff = i * tT;
+      for (let j = 0; j < tT; j++) {
+        const theta = (M.TAU * j) / tT;
+        const front = Math.sin(theta);
+        const back = -front;
+        const ruffle = 0.065 * Math.sin(theta * 14 + 0.7) * s + 0.03 * Math.cos(theta * 23) * s;
+        const baseY = waistY + 0.65 + (back > 0 ? back * 0.68 : -front * 0.28);
+        const y = M.lerp(baseY - 0.22, baseY + 0.36 + ruffle, s);
+        const r = M.lerp(0.68, 0.96 + (back > 0 ? 0.12 : -0.04), s) + ruffle * 0.55;
+        const idx = (rowOff + j) * 3;
+        tg[idx]     = Math.cos(theta) * r * 1.05;
+        tg[idx + 1] = y;
+        tg[idx + 2] = front * r * 0.93;
+      }
+    }
+    const tn = M.computeSheetNormals(tg, tS, tT);
+    for (let i = 0; i < tS; i++) {
+      const s = i / (tS - 1);
+      const rowOff = i * tT;
+      for (let j = 0; j < tT; j++) {
+        const idx = (rowOff + j) * 3;
+        const x = tg[idx], y = tg[idx + 1], z = tg[idx + 2];
+        const shade = 0.88 + 0.16 * s + 0.08 * rng.random();
+        const ja = rng.random() * M.TAU;
+        builder.push(
+          x, y, z, x, y, z,
+          x + Math.cos(ja) * 0.22, y - 0.28, z + Math.sin(ja) * 0.22,
+          tn[idx], tn[idx + 1], tn[idx + 2],
+          tn[idx], tn[idx + 1], tn[idx + 2],
+          cTis[0] * shade, cTis[1] * shade, cTis[2] * shade,
+          0.021 * invDensity, 0.95 + s * 0.55 + rng.random() * 0.12, 0.16, rng.random()
+        );
+      }
+    }
+  }
+
+  // Thêm dải ruy-băng lụa hồng có vân dệt chéo & viền sáng sắc nét
+  function addRibbon(builder, rng, waistY, density, invDensity) {
+    const cDk = PALETTE.RIBBON_DARK, cMd = PALETTE.RIBBON_MID, cLt = PALETTE.RIBBON_LIGHT, cEd = PALETTE.RIBBON_EDGE;
+    const beadSize = 0.0185 * invDensity;
+
+    function pushRibbonBead(x, y, z, nx, ny, nz, uAbs, sVal, shadeBoost, isFront, delay, sz) {
+      const weave = 0.94 + 0.08 * Math.sin(sVal * 180 + uAbs * 28);
+      const sheen = Math.pow(1 - uAbs, 0.72) * shadeBoost * weave;
+      const borderStripe = M.smoothstep(0.76, 0.90, uAbs) * M.smoothstep(1.0, 0.92, uAbs);
+      const hi = isFront ? cLt : cMd;
+      const t = M.clamp(0.24 + 0.68 * sheen, 0, 1);
+      let r = cDk[0] + (hi[0] - cDk[0]) * t;
+      let g = cDk[1] + (hi[1] - cDk[1]) * t;
+      let b = cDk[2] + (hi[2] - cDk[2]) * t;
+      r += (cEd[0] - r) * borderStripe * 0.74;
+      g += (cEd[1] - g) * borderStripe * 0.74;
+      b += (cEd[2] - b) * borderStripe * 0.74;
+      const gr = 0.94 + 0.12 * rng.random();
+      const ja = rng.random() * M.TAU;
+      const jr = 0.02 + rng.random() * 0.14;
+      builder.push(
+        x, y, z, x, y, z,
+        x + Math.cos(ja) * jr, y - (0.02 + rng.random() * 0.18), z + Math.sin(ja) * jr,
+        nx, ny, nz, nx, ny, nz,
+        r * gr, g * gr, b * gr,
+        sz, delay, 0.78, rng.random()
+      );
+    }
+
+    // 1. Vòng quấn quanh eo
+    const nY = seg(16, density, 10);
+    const nT = seg(100, density, 62);
+    for (let i = 0; i < nY; i++) {
+      const v = i / (nY - 1);
+      const uAbs = Math.abs(v * 2 - 1);
+      const y = waistY + (v - 0.5) * 0.16;
+      const r = 0.196 + 0.010 * Math.sin(v * Math.PI);
+      for (let j = 0; j < nT; j++) {
+        const theta = (M.TAU * j) / nT;
+        const ct = Math.cos(theta), st = Math.sin(theta);
+        pushRibbonBead(ct * r * 1.06, y, st * r * 0.94, ct, 0, st, uAbs, j / nT, 0.95, true, 0.08 + rng.random() * 0.22, beadSize);
+      }
+    }
+
+    // 2. Nút thắt chính giữa mặt trước
+    const knotZ = 0.218;
+    const knotCount = seg(240, density * density, 110);
+    for (let i = 0; i < knotCount; i++) {
+      const a = rng.random() * M.TAU;
+      const b = rng.random() * 2 - 1;
+      const r = 0.076;
+      const sx = Math.sqrt(1 - b * b);
+      const x = Math.cos(a) * sx * r * 1.08;
+      const y = waistY + b * r * 0.88;
+      const z = knotZ + Math.sin(a) * sx * r * 0.74;
+      pushRibbonBead(x, y, z, x * 8, (y - waistY) * 8, (z - knotZ) * 8 + 0.5, Math.abs(b), a / M.TAU, 0.75 + 0.35 * Math.max(0, Math.sin(a)), true, 0.05 + rng.random() * 0.16, beadSize * 0.94);
+    }
+
+    // 3. Hai cánh nơ phồng trái & phải
+    [-1, 1].forEach((side) => {
+      const nS = seg(66, density, 38);
+      const nW = seg(22, density, 12);
+      const grid = new Float32Array(nS * nW * 3);
+      for (let i = 0; i < nS; i++) {
+        const t = i / (nS - 1);
+        const ang = t * M.TAU;
+        const loopR = Math.sin(ang * 0.5);
+        const cx = side * (0.04 + 0.36 * Math.pow(loopR, 0.88));
+        const cy = waistY + 0.045 + 0.115 * Math.sin(ang) * 0.74 + 0.055 * loopR;
+        const cz = knotZ + 0.02 + 0.105 * Math.sin(ang);
+        const halfW = 0.028 + 0.074 * loopR;
+        const rowOff = i * nW;
+        for (let j = 0; j < nW; j++) {
+          const u = (j / (nW - 1)) * 2 - 1;
+          const idx = (rowOff + j) * 3;
+          grid[idx] = cx;
+          grid[idx + 1] = cy + u * halfW;
+          grid[idx + 2] = cz + (1 - u * u) * 0.025;
+        }
+      }
+      const norms = M.computeSheetNormals(grid, nS, nW);
+      for (let i = 0; i < nS; i++) {
+        const t = i / (nS - 1);
+        const isFront = Math.sin(t * M.TAU) >= 0;
+        const rowOff = i * nW;
+        const baseD = 0.34 + Math.sin(t * Math.PI) * 0.46;
+        for (let j = 0; j < nW; j++) {
+          const u = (j / (nW - 1)) * 2 - 1;
+          const idx = (rowOff + j) * 3;
+          pushRibbonBead(grid[idx], grid[idx + 1], grid[idx + 2], norms[idx], norms[idx + 1], norms[idx + 2], Math.abs(u), t, 0.95, isFront, baseD + rng.random() * 0.12, beadSize);
+        }
+      }
+    });
+
+    // 4. Hai dải đuôi ruy-băng rủ xuống uốn lượn
+    const tails = [
+      { side: -1, len: 0.96, sway: 0.23, wave: 1.0 },
+      { side: 1,  len: 1.10, sway: 0.30, wave: -0.9 }
+    ];
+    tails.forEach((tl) => {
+      const nS = seg(82, density, 46);
+      const nW = seg(18, density, 10);
+      const grid = new Float32Array(nS * nW * 3);
+      for (let i = 0; i < nS; i++) {
+        const s = i / (nS - 1);
+        const cx = tl.side * (0.04 + tl.sway * Math.pow(s, 0.85)) + 0.052 * Math.sin(s * 6.5 * tl.wave) * s;
+        const cy = waistY - 0.02 - tl.len * s;
+        const cz = knotZ + 0.02 + 0.19 * Math.sin(s * Math.PI * 0.75) + 0.045 * Math.cos(s * 5.2);
+        const halfW = M.lerp(0.030, 0.072, Math.pow(s, 0.45));
+        const twist = 0.44 * Math.sin(s * 4.5) * tl.side;
+        const ctw = Math.cos(twist), stw = Math.sin(twist);
+        const rowOff = i * nW;
+        for (let j = 0; j < nW; j++) {
+          const u = (j / (nW - 1)) * 2 - 1;
+          const idx = (rowOff + j) * 3;
+          const notch = s > 0.9 ? (1 - Math.abs(u)) * 0.062 * ((s - 0.9) * 10) : 0;
+          grid[idx] = cx + u * halfW * ctw;
+          grid[idx + 1] = cy + notch;
+          grid[idx + 2] = cz + u * halfW * stw;
+        }
+      }
+      const norms = M.computeSheetNormals(grid, nS, nW);
+      for (let i = 0; i < nS; i++) {
+        const s = i / (nS - 1);
+        const shade = 0.76 + 0.24 * Math.sin(s * 5.2);
+        const rowOff = i * nW;
+        for (let j = 0; j < nW; j++) {
+          const u = (j / (nW - 1)) * 2 - 1;
+          const idx = (rowOff + j) * 3;
+          pushRibbonBead(grid[idx], grid[idx + 1], grid[idx + 2], norms[idx], norms[idx + 1], norms[idx + 2], Math.abs(u), s, shade, true, 0.28 + s * 0.72 + rng.random() * 0.12, beadSize);
+        }
+      }
+    });
+  }
+
+  function createBuildTasks(seed, qualityKey) {
+    const preset = QUALITY_PRESETS[qualityKey] || QUALITY_PRESETS.uhd;
+    const density = preset.density;
+    const invDensity = 1 / density;
+    const rng = M.createRng(seed || 202604);
+    const estCap = Math.ceil(308000 * density * density) + 8000;
+    const builder = new PackedBeadBuilder(estCap);
+    const waistY = -0.68;
+
+    const tulipSpecs = [
+      { x: -0.02, y: 0.78, z: -0.14, tx: 0.04,  tz: -0.10, s: 1.04 },
+      { x: -0.35, y: 0.69, z: -0.11, tx: -0.22, tz: -0.04, s: 0.99 },
+      { x: 0.34,  y: 0.70, z: -0.12, tx: 0.22,  tz: -0.05, s: 1.00 },
+      { x: 0.00,  y: 0.72, z: -0.44, tx: 0.00,  tz: -0.36, s: 0.96 },
+
+      { x: -0.21, y: 0.56, z: 0.18,  tx: -0.14, tz: 0.26,  s: 1.02 },
+      { x: 0.22,  y: 0.56, z: 0.17,  tx: 0.15,  tz: 0.25,  s: 1.01 },
+      { x: -0.58, y: 0.47, z: 0.02,  tx: -0.38, tz: 0.12,  s: 0.96 },
+      { x: 0.58,  y: 0.48, z: 0.01,  tx: 0.38,  tz: 0.10,  s: 0.97 },
+      { x: -0.40, y: 0.60, z: -0.38, tx: -0.26, tz: -0.32, s: 0.95 },
+      { x: 0.40,  y: 0.61, z: -0.36, tx: 0.26,  tz: -0.30, s: 0.95 },
+      { x: -0.18, y: 0.62, z: -0.52, tx: -0.12, tz: -0.44, s: 0.92 },
+      { x: 0.19,  y: 0.63, z: -0.50, tx: 0.13,  tz: -0.42, s: 0.92 },
+
+      { x: 0.00,  y: 0.36, z: 0.45,  tx: 0.02,  tz: 0.50,  s: 1.03 },
+      { x: -0.38, y: 0.30, z: 0.36,  tx: -0.30, tz: 0.46,  s: 0.97 },
+      { x: 0.39,  y: 0.31, z: 0.37,  tx: 0.31,  tz: 0.46,  s: 0.97 },
+      { x: -0.73, y: 0.26, z: -0.10, tx: -0.50, tz: 0.08,  s: 0.93 },
+      { x: 0.73,  y: 0.28, z: -0.12, tx: 0.50,  tz: 0.06,  s: 0.93 },
+      { x: -0.62, y: 0.42, z: -0.34, tx: -0.44, tz: -0.26, s: 0.91 },
+      { x: 0.62,  y: 0.43, z: -0.34, tx: 0.44,  tz: -0.26, s: 0.91 }
+    ];
+
+    const stemBotSegs = seg(14, density, 9);
+    const stemTopSegs = seg(28, density, 16);
+    const stemRadSegs = seg(10, density, 6);
+    const tasks = [];
+
+    tulipSpecs.forEach((sp, idx) => {
+      tasks.push(() => {
+        const botAng = rng.uniform(0, M.TAU);
+        const botR = rng.uniform(0.02, 0.14);
+        const pBot = [-sp.x * 0.18 + Math.cos(botAng) * botR, waistY - rng.uniform(0.88, 1.04), -sp.z * 0.18 + Math.sin(botAng) * botR];
+        const pWaist = [sp.x * 0.11, waistY, sp.z * 0.11];
+        const pTop = [sp.x, sp.y, sp.z];
+        const pCtrl1 = [M.lerp(pWaist[0], pTop[0], 0.35), M.lerp(pWaist[1], pTop[1], 0.42), M.lerp(pWaist[2], pTop[2], 0.35)];
+        const pCtrl2 = [M.lerp(pWaist[0], pTop[0], 0.80), M.lerp(pWaist[1], pTop[1], 0.82), M.lerp(pWaist[2], pTop[2], 0.80)];
+
+        const stemPts = [];
+        for (let k = 0; k < stemBotSegs; k++) {
+          const t = k / (stemBotSegs - 1);
+          stemPts.push([M.lerp(pBot[0], pWaist[0], t), M.lerp(pBot[1], pWaist[1], t), M.lerp(pBot[2], pWaist[2], t)]);
+        }
+        for (let k = 1; k <= stemTopSegs; k++) {
+          stemPts.push(M.cubicBezier(pWaist, pCtrl1, pCtrl2, pTop, k / stemTopSegs));
+        }
+
+        addTube(builder, rng, stemPts, 0.025, 0.021, stemRadSegs, PALETTE.STEM_DARK, PALETTE.STEM_MID, {
+          size: 0.019 * invDensity,
+          gloss: 0.18,
+          delayBase: 0.38 + idx * 0.032,
+          delaySpan: 1.05
+        });
+
+        const axis = M.vNorm([sp.tx + rng.uniform(-0.07, 0.07), 1.0, sp.tz + rng.uniform(-0.07, 0.07)]);
+        addTulip(builder, rng, pTop, axis, sp.s, idx, tulipSpecs.length, density, invDensity);
+      });
+    });
+
+    // Lá chia làm 2 tác vụ
+    const leafCount = 26;
+    [0, 13].forEach((startIdx) => {
+      tasks.push(() => {
+        for (let i = startIdx; i < startIdx + 13; i++) {
+          const ang = (M.TAU * i) / leafCount + rng.uniform(-0.12, 0.12);
+          const isBack = Math.sin(ang) < 0;
+          const originR = rng.uniform(0.14, 0.38);
+          const origin = [Math.cos(ang) * originR, waistY + rng.uniform(0.35, 0.68), Math.sin(ang) * originR];
+          const tilt = rng.uniform(isBack ? 0.34 : 0.46, isBack ? 0.68 : 0.82);
+          const len = rng.uniform(isBack ? 1.15 : 0.90, isBack ? 1.54 : 1.24);
+          const wid = rng.uniform(0.12, 0.20);
+          const arch = rng.uniform(0.18, 0.40);
+          addLeaf(builder, rng, origin, ang, tilt, len, wid, arch, 0.90 + rng.uniform(0, 0.56), density, invDensity);
+        }
+      });
+    });
+
+    tasks.push(() => addKraftWrapper(builder, rng, waistY, density, invDensity));
+    tasks.push(() => addRibbon(builder, rng, waistY, density, invDensity));
+
+    let mainCount = 0;
+    const ambientCount = 1200;
+    tasks.push(() => {
+      mainCount = builder.count;
+      const ambientColors = [PALETTE.PETAL_RIM, PALETTE.PETAL_PALE, PALETTE.PETAL_CORAL, PALETTE.PAPER_CREAM, PALETTE.RIBBON_LIGHT];
+      for (let i = 0; i < ambientCount; i++) {
+        const ang = rng.uniform(0, M.TAU);
+        const rad = rng.uniform(0.55, 2.45);
+        const x = Math.cos(ang) * rad;
+        const y = rng.uniform(-2.1, 2.4);
+        const z = Math.sin(ang) * rad;
+        const col = ambientColors[(rng.random() * ambientColors.length) | 0];
+        const sz = rng.uniform(0.012, 0.032);
+        const speed = rng.uniform(0.10, 0.30);
+        const phase = rng.uniform(0, M.TAU);
+        const drift = rng.uniform(0.08, 0.25);
+
+        // Nén speed/phase/drift vào normClosed [-1, 1]
+        builder.push(
+          x, y, z, x, y, z, x, y, z,
+          speed / 0.5, (phase / Math.PI) - 1.0, drift / 0.5,
+          0, 1, 0,
+          col[0], col[1], col[2],
+          sz, -1.0, 0.0, rng.random()
+        );
+      }
+    });
+
+    const finalize = () => ({
+      bytes: builder.toTightUint8View(),
+      buffer: builder.buffer,
+      mainCount,
+      ambientCount,
+      strideBytes: STRIDE_BYTES,
+      qualityKey: preset.label.toLowerCase(),
+      packed: true
+    });
+
+    return { tasks, finalize };
+  }
+
+  function buildBouquet(seed, qualityKey) {
+    const { tasks, finalize } = createBuildTasks(seed, qualityKey);
+    for (let i = 0; i < tasks.length; i++) tasks[i]();
+    return finalize();
+  }
+
+  // Tạo bất đồng bộ theo từng khung hình để không làm đứng intro / pháo hoa khi dựng 2.2M–3.6M pixel
+  function buildBouquetAsync(seed, qualityKey, onProgress, onDone, onError) {
+    let cancelled = false;
+    let plan;
+    try {
+      plan = createBuildTasks(seed, qualityKey);
+    } catch (err) {
+      if (onError) onError(err);
+      return () => {};
+    }
+
+    const { tasks, finalize } = plan;
+    const total = tasks.length;
+    let idx = 0;
+
+    function step() {
+      if (cancelled) return;
+      const t0 = performance.now();
+      try {
+        // Chạy tối đa ~12ms mỗi khung hình để giữ 60 FPS
+        while (idx < total && performance.now() - t0 < 12) {
+          tasks[idx++]();
+        }
+        if (onProgress) onProgress(idx / total);
+        if (idx < total) {
+          requestAnimationFrame(step);
+        } else {
+          const result = finalize();
+          if (!cancelled && onDone) onDone(result);
+        }
+      } catch (err) {
+        if (!cancelled && onError) onError(err);
+      }
+    }
+
+    requestAnimationFrame(step);
+    return () => { cancelled = true; };
+  }
+
+  NS.Bouquet = {
+    buildBouquet,
+    buildBouquetAsync,
+    QUALITY_PRESETS,
+    STRIDE_BYTES,
+    POS_SCALE,
+    START_SCALE,
+    DELAY_SCALE,
+    SIZE_SCALE
+  };
+})();

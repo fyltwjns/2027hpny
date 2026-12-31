@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>fyltwjns.dev — Happy New Year!</title>
+  <meta name="description" content="Happy New Year! Bó hoa tulip 3D phong cách pixel/diamond-art siêu chi tiết cùng pháo hoa từ fyltwjns.dev." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="is-intro-active">
+  <!-- Nền pháo hoa pixel chạy xuyên suốt cả intro và bó hoa -->
+  <canvas id="fireworks-canvas" class="fireworks-canvas" aria-hidden="true"></canvas>
+
+  <!-- Thẻ nhạc nền (tự nạp audio/happy-new-year.mp3 nếu có) & bộ chọn file MP3 từ máy -->
+  <audio id="bgm-audio" preload="auto" loop></audio>
+  <input id="bgm-file" type="file" accept="audio/*" hidden />
+
+  <!-- Cụm nút âm thanh góc trên trái: Loa pháo hoa & Nhạc nền -->
+  <div class="audio-dock" aria-label="Điều khiển âm thanh">
+    <button id="btn-sound" class="ctrl-btn sound-btn" type="button" title="Bật / Tắt âm thanh pháo hoa" aria-label="Bật tắt âm thanh pháo hoa" aria-pressed="true">
+    <svg class="icon-sound-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+    </svg>
+    <svg class="icon-sound-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <line x1="23" y1="9" x2="17" y2="15" />
+      <line x1="17" y1="9" x2="23" y2="15" />
+    </svg>
+    </button>
+    <button id="btn-music" class="ctrl-btn music-btn" type="button" title="Nhạc nền: Happy New Year — ABBA (bấm để phát hoặc chọn MP3)" aria-label="Bật tắt nhạc nền" aria-pressed="false">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 18V5l12-2v13" />
+        <circle cx="6" cy="18" r="3" />
+        <circle cx="18" cy="16" r="3" />
+      </svg>
+    </button>
+  </div>
+  <div class="status-toast" id="status-toast" aria-live="polite"></div>
+
+  <!-- Màn hình Intro chúc mừng năm mới (dựng hoàn toàn bằng hạt pixel/diamond-art) -->
+  <section class="intro-overlay" id="intro-overlay" role="dialog" aria-modal="true" aria-labelledby="intro-title">
+    <canvas id="intro-canvas" class="intro-canvas" aria-hidden="true"></canvas>
+
+    <!-- Nội dung văn bản gốc (được js/intro-pixel.js đọc để dựng pixel & hỗ trợ trình đọc màn hình) -->
+    <div class="sr-only">
+      <p id="intro-kicker">fyltwjns.dev · 2027</p>
+      <h1 id="intro-title">Happy New Year!</h1>
+      <p id="intro-wish">
+        Chúc bạn một năm 2027 thật nhiều sức khỏe, bình an và luôn rạng rỡ niềm vui.
+        Mong mọi ước mơ và dự định sắp tới đều nhẹ nhàng nở rộ thật trọn vẹn nhé!
+      </p>
+      <p id="intro-subhint">chạm màn hình bắn pháo hoa · bật âm thanh · Enter để mở</p>
+    </div>
+
+    <!-- Vùng bấm thật trong suốt khớp chính xác lên nút pixel -->
+    <button type="button" class="intro-btn-hitbox" id="btn-enter" aria-label="Mở bó hoa">
+      <span class="sr-only" id="btn-enter-label">Mở bó hoa</span>
+    </button>
+  </section>
+
+  <main class="stage">
+    <!-- Khu vực hiển thị bó hoa 3D -->
+    <section class="canvas-wrap" aria-label="Bó hoa tulip 3D tương tác">
+      <canvas id="bouquet-canvas"></canvas>
+
+      <!-- Thanh điều khiển tối giản góc trên phải -->
+      <div class="controls" aria-label="Điều khiển hiển thị">
+        <button id="btn-quality" class="ctrl-btn ctrl-pill" type="button" title="Đổi mật độ pixel (UHD / MAX / HD / LITE)" aria-label="Đổi mật độ pixel">
+          UHD
+        </button>
+        <button id="btn-intro" class="ctrl-btn" type="button" title="Xem lại lời chúc" aria-label="Xem lại lời chúc">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <polyline points="3 7 12 13 21 7" />
+          </svg>
+        </button>
+        <button id="btn-replay" class="ctrl-btn" type="button" title="Xem lại hiệu ứng nở hoa" aria-label="Xem lại hiệu ứng">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+        <button id="btn-pause" class="ctrl-btn" type="button" title="Tạm dừng / Tiếp tục xoay" aria-label="Tạm dừng xoay" aria-pressed="false">
+          <svg class="icon-pause" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="8" y1="5" x2="8" y2="19" />
+            <line x1="16" y1="5" x2="16" y2="19" />
+          </svg>
+          <svg class="icon-play" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <polygon points="7,5 19,12 7,19" />
+          </svg>
+        </button>
+        <button id="btn-code" class="ctrl-btn" type="button" title="Ẩn / Hiện khung code" aria-label="Ẩn hiện khung code" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6" />
+            <polyline points="8 6 2 12 8 18" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="hint" id="hint-text">Kéo để xoay · Cuộn để phóng to</p>
+      <div class="fallback-msg" id="fallback-msg" hidden>
+        Trình duyệt của bạn không hỗ trợ WebGL để hiển thị mô hình 3D.
+      </div>
+    </section>
+
+    <!-- Khung hiển thị mã nguồn chạy phía dưới (giống video) -->
+    <section class="code-panel" id="code-panel" aria-label="Mã nguồn tạo hình">
+      <div class="code-inner">
+        <header class="code-header">
+          <span class="brand" id="brand-title">fyltwjns.dev</span>
+        </header>
+        <div class="code-viewport" id="code-viewport">
+          <div class="code-lines" id="code-lines"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Dùng script thường để mở được trực tiếp qua file:// không cần server -->
+  <script defer src="js/math.js"></script>
+  <script defer src="js/bouquet.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/code-panel.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/music.js"></script>
+  <script defer src="js/fireworks.js"></script>
+  <script defer src="js/intro-pixel.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>

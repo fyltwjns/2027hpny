@@ -1,0 +1,509 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg: #000000;
+  --text-main: #d9dce0;
+  --text-brand: #eef0f2;
+  --text-dim: #4c5159;
+  --text-comment: #5b616b;
+  --text-kw: #eceff4;
+  --text-num: #c9cdd4;
+  --text-fn: #d8dce2;
+  --divider: rgba(255, 255, 255, 0.11);
+  --code-height: 31vh;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.fireworks-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: #000000;
+}
+
+.stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  background: transparent;
+}
+
+/* --- Vùng Canvas 3D --- */
+.canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background: radial-gradient(circle at 50% 48%, rgba(20, 8, 12, 0.24) 0%, rgba(0, 0, 0, 0) 68%);
+}
+
+.canvas-wrap.is-dragging {
+  cursor: grabbing;
+}
+
+#bouquet-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Nút điều khiển tối giản --- */
+.controls {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+  opacity: 0.35;
+  transition: opacity 0.25s ease;
+}
+
+.controls:hover,
+.controls:focus-within {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .controls {
+    opacity: 0.65;
+  }
+}
+
+.ctrl-btn {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 14, 16, 0.68);
+  color: #e2e5e9;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.ctrl-btn:hover {
+  background: rgba(34, 34, 40, 0.9);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.ctrl-btn:active {
+  transform: scale(0.94);
+}
+
+.ctrl-btn[aria-pressed="true"] {
+  border-color: rgba(235, 132, 152, 0.55);
+  color: #f4b6c2;
+}
+
+.ctrl-btn .icon-play {
+  display: none;
+}
+
+.ctrl-btn[aria-pressed="true"] .icon-pause {
+  display: none;
+}
+
+.ctrl-btn[aria-pressed="true"] .icon-play {
+  display: block;
+}
+
+/* --- Gợi ý tương tác --- */
+.hint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.32);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  transition: opacity 0.8s ease;
+}
+
+.hint.is-hidden {
+  opacity: 0;
+}
+
+.fallback-msg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  color: #c8ccd2;
+  font-size: 14px;
+}
+
+.fallback-msg[hidden] {
+  display: none;
+}
+
+/* --- Khung Code phía dưới --- */
+.code-panel {
+  flex: 0 0 var(--code-height);
+  height: var(--code-height);
+  min-height: 170px;
+  max-height: 310px;
+  width: 100%;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.68) 0%, #000000 18%, #000000 100%);
+  padding: 0 20px max(12px, env(safe-area-inset-bottom));
+  transition: flex-basis 0.35s ease, height 0.35s ease, min-height 0.35s ease, opacity 0.65s ease, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s ease;
+  overflow: hidden;
+}
+
+.code-panel.is-collapsed {
+  flex-basis: 0;
+  height: 0;
+  min-height: 0;
+  padding-bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.code-inner {
+  width: 100%;
+  max-width: 680px;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 0 10px;
+  border-bottom: 1px solid var(--divider);
+  flex: 0 0 auto;
+}
+
+.brand {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-brand);
+  user-select: none;
+}
+
+.code-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding-top: 8px;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 84%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 84%, transparent 100%);
+}
+
+.code-lines {
+  font-family: var(--font-mono);
+  font-size: clamp(9.5px, 1.35vw, 12px);
+  line-height: 1.55;
+  will-change: transform;
+  padding-bottom: 18px;
+}
+
+.code-row {
+  display: flex;
+  align-items: flex-start;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.line-no {
+  flex: 0 0 36px;
+  text-align: right;
+  padding-right: 14px;
+  color: var(--text-dim);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.line-code {
+  flex: 1 1 auto;
+  color: var(--text-main);
+  min-width: 0;
+}
+
+/* Tô màu cú pháp tinh tế, tối giản giống video */
+.tok-kw { color: var(--text-kw); font-weight: 500; }
+.tok-cm { color: var(--text-comment); font-style: italic; }
+.tok-num { color: var(--text-num); }
+.tok-str { color: #d8c7cc; }
+
+.cursor {
+  display: inline-block;
+  width: 6px;
+  height: 1.05em;
+  margin-left: 1px;
+  vertical-align: -0.15em;
+  background: rgba(240, 242, 245, 0.85);
+  animation: blink 0.9s steps(1, end) infinite;
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+
+/* --- Tinh chỉnh cho màn hình dọc (điện thoại) --- */
+@media (max-width: 640px) {
+  :root {
+    --code-height: 33vh;
+  }
+
+  .code-panel {
+    padding-left: 14px;
+    padding-right: 14px;
+    max-height: 290px;
+  }
+
+  .brand {
+    font-size: 13.5px;
+  }
+
+  .line-no {
+    flex-basis: 30px;
+    padding-right: 10px;
+  }
+
+  .code-lines {
+    font-size: 9.5px;
+    line-height: 1.5;
+  }
+}
+
+/* --- Tinh chỉnh cho màn hình ngang rộng --- */
+@media (min-width: 1024px) and (min-height: 700px) {
+  :root {
+    --code-height: 29vh;
+  }
+}
+
+.ctrl-pill {
+  width: auto;
+  min-width: 48px;
+  padding: 0 11px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.ctrl-pill.is-max {
+  border-color: rgba(244, 152, 170, 0.65);
+  color: #ffd0d9;
+}
+
+.status-toast {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translate(-50%, -6px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(12, 12, 14, 0.82);
+  color: rgba(238, 240, 244, 0.88);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  z-index: 55;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  white-space: nowrap;
+}
+
+.status-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* --- Màn hình Intro Pixel Chúc Mừng Năm Mới --- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: transparent;
+  opacity: 1;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+  overflow: hidden;
+  user-select: none;
+}
+
+.intro-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(8, 3, 6, 0.70) 0%,
+    rgba(4, 2, 3, 0.36) 44%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
+  opacity: 1;
+  transition: opacity 0.78s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-overlay.is-exiting {
+  pointer-events: none;
+}
+
+.intro-overlay.is-exiting::before {
+  opacity: 0;
+}
+
+.intro-overlay.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.intro-canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.intro-btn-hitbox {
+  position: absolute;
+  z-index: 2;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* --- Ẩn khung code & thanh điều khiển hoa khi đang ở màn hình Intro --- */
+body.is-intro-active .code-panel {
+  opacity: 0 !important;
+  visibility: hidden;
+  transform: translateY(20px);
+  pointer-events: none;
+}
+
+body.is-intro-active .controls,
+body.is-intro-active .hint {
+  opacity: 0 !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.is-intro-active .canvas-wrap {
+  background: transparent;
+}
+
+/* --- Cụm nút âm thanh (pháo hoa + nhạc nền) góc trên trái --- */
+.audio-dock {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  z-index: 48;
+  display: flex;
+  gap: 8px;
+  opacity: 0.48;
+  transition: opacity 0.25s ease;
+}
+
+.audio-dock:hover,
+.audio-dock:focus-within {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .audio-dock {
+    opacity: 0.76;
+  }
+}
+
+.music-btn.is-playing {
+  border-color: rgba(246, 178, 194, 0.72);
+  color: #ffd9e2;
+  box-shadow: 0 0 14px rgba(244, 130, 152, 0.28);
+}
+
+.music-btn.is-missing {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.28);
+  color: rgba(226, 229, 233, 0.72);
+}
+
+.sound-btn .icon-sound-off {
+  display: none;
+}
+
+.sound-btn.is-muted .icon-sound-on {
+  display: none;
+}
+
+.sound-btn.is-muted .icon-sound-off {
+  display: block;
+}
+
+.sound-btn.is-pending {
+  opacity: 0.68;
+  border-color: rgba(246, 198, 128, 0.42);
+  color: #ffe2b0;
+}
